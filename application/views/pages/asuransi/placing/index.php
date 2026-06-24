@@ -1,0 +1,121 @@
+<!-- app/pages/placing/index.php -->
+<div class="page-header d-print-none">
+	<div class="container-fluid">
+		<div class="row g-2 align-items-center">
+			<div class="col">
+				<h2 class="page-title">Modul Operasional</h2>
+				<p class="text-muted">Placing Slip (Pengajuan Risiko)</p>
+			</div>
+			<?php if (in_array($userRole, ['superadmin', 'underwriter'])): ?>
+				<div class="col-auto ms-auto d-print-none">
+					<div class="btn-list">
+						<a href="<?= base_url('asuransi/placing/create') ?>" class="btn btn-primary d-none d-sm-inline-block">
+							<i class="fe fe-plus"></i> Buat Placing Slip
+						</a>
+					</div>
+				</div>
+			<?php endif; ?>
+		</div>
+	</div>
+</div>
+
+<div class="page-body">
+	<div class="container-fluid">
+		<?php if ($this->session->flashdata('error')): ?>
+			<div class="alert alert-danger alert-dismissible fade show" role="alert">
+				<?= $this->session->flashdata('error') ?>
+				<button type="button" class="close" data-dismiss="alert" aria-label="Close">
+					<span aria-hidden="true">×</span>
+				</button>
+			</div>
+		<?php endif; ?>
+		<?php if ($this->session->flashdata('success')): ?>
+			<div class="alert alert-success alert-dismissible fade show" role="alert">
+				<?= $this->session->flashdata('success') ?>
+				<button type="button" class="close" data-dismiss="alert" aria-label="Close">
+					<span aria-hidden="true">×</span>
+				</button>
+			</div>
+		<?php endif; ?>
+
+		<div class="card">
+			<div class="card-body border-bottom py-3">
+				<form action="<?= base_url('placing') ?>" method="GET">
+					<div class="d-flex align-items-center justify-content-between">
+						<div class="text-muted">Daftar Berkas Pengajuan Risiko Asuransi</div>
+						<div class="ms-auto text-muted">
+							Cari Berkas:
+							<div class="ms-2 d-inline-block">
+								<input type="text" name="search" class="form-control form-control-sm" value="<?= htmlspecialchars($search ?? '') ?>" placeholder="No. Placing / Klien...">
+							</div>
+						</div>
+					</div>
+				</form>
+			</div>
+
+			<div class="card-body table-responsive">
+				<table class="table card-table table-vcenter text-nowrap table-hover">
+					<thead class="thead-light text-uppercase">
+						<tr>
+							<th width="40">No</th>
+							<th>No. Berkas / Tanggal</th>
+							<th>Nama Tertanggung (Client)</th>
+							<th>Jenis Jaminan (Cover)</th>
+							<th>Target Asuransi (Insurer)</th>
+							<th width="100">Status</th>
+							<th width="80" class="text-center">Aksi</th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php if (empty($placings)): ?>
+							<tr>
+								<td colspan="7" class="text-center text-muted py-4">Belum ada data berkas placing slip terekam.</td>
+							</tr>
+						<?php else: ?>
+							<?php $no = $offset + 1; ?>
+							<?php foreach ($placings as $p): ?>
+								<tr>
+									<td><span class="text-muted"><?= $no++ ?></span></td>
+									<td>
+										<div class="font-weight-medium"><strong class="text-primary"><?= htmlspecialchars($p['placing_no']) ?></strong></div>
+										<div class="small text-muted"><?= date('d M Y H:i', strtotime($p['created_at'])) ?> WIB</div>
+									</td>
+									<td>
+										<div class="font-weight-medium"><strong><?= htmlspecialchars($p['client_name']) ?></strong></div>
+										<?php if (!empty($p['insured_name_qq'])): ?>
+											<div class="small text-warning">QQ: <?= htmlspecialchars($p['insured_name_qq']) ?></div>
+										<?php endif; ?>
+									</td>
+									<td><span class="badge bg-pink fw-bold text-white"><?= htmlspecialchars($p['type_of_cover']) ?></span></td>
+									<td><span class="text-dark fw-bold"><?= htmlspecialchars($p['insurer_name']) ?></span></td>
+									<td>
+										<?php if ($p['status'] === 'placed'): ?>
+											<span class="badge bg-warning text-white">Diajukan (Placed)</span>
+										<?php elseif ($p['status'] === 'approved'): ?>
+											<span class="badge bg-success text-white">Disetujui</span>
+										<?php elseif ($p['status'] === 'rejected'): ?>
+											<span class="badge bg-danger text-white">Ditolak</span>
+										<?php elseif ($p['status'] === 'quoted'): ?>
+											<span class="badge bg-primary text-white">Quoted</span>
+										<?php else: ?>
+											<span class="badge bg-info text-white"><?= htmlspecialchars($p['status']) ?></span>
+										<?php endif; ?>
+									</td>
+									<td class="text-center">
+										<a href="<?= base_url('asuransi/placing/view/' . $p['id']) ?>" class="btn btn-sm btn-outline-info">
+											Lihat
+										</a>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					</tbody>
+				</table>
+			</div>
+			<div class="card-footer d-flex align-items-center">
+				<?= $pagination ?>
+			</div>
+		</div>
+
+	</div>
+</div>
