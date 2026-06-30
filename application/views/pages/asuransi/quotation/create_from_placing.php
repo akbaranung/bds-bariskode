@@ -1,275 +1,368 @@
-<div class="page-header d-print-none">
-	<div class="container-fluid">
-		<div class="row g-2 align-items-center">
-			<div class="col">
-				<h2 class="page-title">Modul Komersial</h2>
-				<p class="text-muted">Penerbitan Penawaran Klien (Quotation Slip)</p>
-			</div>
-		</div>
-	</div>
-</div>
-
-<div class="page-body">
-	<div class="container-fluid">
-		<?php if ($this->session->flashdata('error')): ?>
-			<div class="alert alert-danger alert-dismissible fade show" role="alert">
-				<?= $this->session->flashdata('error') ?>
-				<button type="button" class="close" data-dismiss="alert" aria-label="Close">
-					<span aria-hidden="true">×</span>
-				</button>
-			</div>
-		<?php endif; ?>
-		<?php if ($this->session->flashdata('success')): ?>
-			<div class="alert alert-success alert-dismissible fade show" role="alert">
-				<?= $this->session->flashdata('success') ?>
-				<button type="button" class="close" data-dismiss="alert" aria-label="Close">
-					<span aria-hidden="true">×</span>
-				</button>
-			</div>
-		<?php endif; ?>
-
-		<form action="<?= base_url('asuransi/quotation/store') ?>" method="POST" id="form-quotation">
-			<input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
-
-			<input type="hidden" name="client_id" value="<?= $placing['client_id'] ?>">
-			<input type="hidden" name="placing_slip_id" value="<?= $placing['id'] ?>">
-
-			<div class="row row-cards">
-				<div class="col-md-6">
-					<div class="card" style="min-height: 180px;">
-						<div class="card-header">
-							<h5 class="card-title">Informasi Legal & Penanggung</h5>
-						</div>
-						<div class="card-body">
-							<div class="mb-2"><span class="font-weight-bold">Nama Tertanggung:</span> <span class="text-primary"><?= htmlspecialchars($placing['client_name']) ?></span></div>
-							<?php if (!empty($placing['insured_name_qq'])): ?>
-								<div class="mb-2 text-muted" style="font-size: 90%;"><span class="font-weight-bold">QQ Name (Jaminan Tambahan):</span> <?= htmlspecialchars($placing['insured_name_qq']) ?></div>
-							<?php endif; ?>
-							<div class="mb-0"><span class="font-weight-bold">Maskapai Penanggung:</span class="font-weight-bold"> <span class="text-uppercase font-weight-bold"><?= htmlspecialchars($placing['insurer_name']) ?></span></div>
-							<input type="hidden" name="insurer_name" value="<?= $placing['insurer_name'] ?>">
-						</div>
-					</div>
+<!-- create_from_placing.php -->
+<div class="container-fluid">
+	<div class="row justify-content-center">
+		<div class="col-12">
+			<div class="row align-items-center mb-4">
+				<div class="col">
+					<h2 class="h3 page-title">Modul Komersial</h2>
+					<p class="text-muted">Penerbitan Penawaran Klien (Quotation Slip)</p>
 				</div>
+			</div>
 
-				<div class="col-md-6">
-					<div class="card" style="min-height: 180px;">
-						<div class="card-header">
-							<h5 class="card-title">Parameter Jaminan & Masa Berlaku</h5>
-						</div>
-						<div class="card-body">
-							<div class="mb-2"><span class="font-weight-bold">Jenis Jaminan:</span> <span class="badge bg-pink text-white text-uppercase font-weight-bold"><?= htmlspecialchars($placing['type_of_cover']) ?></span></div>
-							<input type="hidden" name="type_of_cover" value="<?= $placing['type_of_cover'] ?>">
+			<?php if ($this->session->flashdata('error')): ?>
+				<div class="alert alert-danger alert-dismissible fade show" role="alert">
+					<?= $this->session->flashdata('error') ?>
+					<button type="button" class="close" data-dismiss="alert" aria-label="Close">
+						<span aria-hidden="true">×</span>
+					</button>
+				</div>
+			<?php endif; ?>
+			<?php if ($this->session->flashdata('success')): ?>
+				<div class="alert alert-success alert-dismissible fade show" role="alert">
+					<?= $this->session->flashdata('success') ?>
+					<button type="button" class="close" data-dismiss="alert" aria-label="Close">
+						<span aria-hidden="true">×</span>
+					</button>
+				</div>
+			<?php endif; ?>
 
-							<div class="row g-2">
-								<div class="col-6">
-									<div class="small text-muted mb-1">Masa Jaminan Mulai</div>
-									<input type="date" name="period_start" class="form-control form-control-sm font-monospace bg-light" value="<?= $placing['period_start'] ?>" readonly>
-								</div>
-								<div class="col-6">
-									<div class="small text-muted mb-1">Masa Jaminan Berakhir</div>
-									<input type="date" name="period_end" class="form-control form-control-sm font-monospace bg-light" value="<?= $placing['period_end'] ?>" readonly>
-								</div>
+			<?php
+			if (!isset($insurers_list)) {
+				$insurers_list = $this->db->get_where('insurers', ['is_active' => 1])->result_array();
+			}
+			?>
+
+			<form action="<?= base_url('asuransi/quotation/store') ?>" method="POST" id="form-quotation">
+				<input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+				<input type="hidden" name="client_id" value="<?= $placing['client_id'] ?>">
+				<input type="hidden" name="placing_slip_id" value="<?= $placing['id'] ?>">
+
+				<input type="hidden" name="type_of_cover" value="<?= $placing['type_of_cover'] ?>">
+
+				<div class="row">
+					<!-- LEFT COLUMN: FORMS AND TABLES -->
+					<div class="col-md-8">
+
+						<!-- CARD 1: REFERENCE -->
+						<div class="card shadow mb-4">
+							<div class="card-header">
+								<strong class="card-title">Rujukan Berkas Placing Slip</strong>
 							</div>
-						</div>
-					</div>
-				</div>
-
-				<div class="col-12 mt-4">
-					<div class="card shadow-sm">
-						<div class="card-header bg-light">
-							<h5 class="card-title font-weight-bold text-dark"><?= tabler_icon('shield-check') ?> Rincian Suku Premi & Nilai Pertanggungan Berbasis Kepatuhan OJK</h5>
-						</div>
-						<div class="card-body table-responsive">
-							<table class="table card-table table-bordered table-vcenter small text-uppercase">
-								<thead class="thead-light">
-									<tr class="bg-light text-center font-weight-bold">
-										<th width="40">No</th>
-										<th width="110">Kode Okupasi</th>
-										<th>Rincian Objek Jaminan & Lokasi Risiko</th>
-										<th width="150">Konstruksi</th>
-										<th width="150">Batas OJK (%)</th>
-										<th width="180" class="bg-blue-lt text-primary">Suku Premi Resmi (%)</th>
-										<th width="220" class="text-right">Kalkulasi Premi Pokok (IDR)</th>
-									</tr>
-								</thead>
-								<tbody>
-									<?php $no = 1; ?>
-									<?php foreach ($items as $idx => $item): ?>
-										<tr class="compliance-row" id="row-<?= $idx ?>">
-											<td class="text-center text-muted"><?= $no++ ?></td>
-											<td class="text-center">
-												<span class="badge bg-secondary text-white font-weight-bold font-monospace"><?= htmlspecialchars($item['occupancy_code']) ?></span>
-												<input type="hidden" name="items[<?= $item['id'] ?>][occupancy_code]" value="<?= $item['occupancy_code'] ?>">
-											</td>
-											<td>
-												<div class="font-weight-bold text-dark"><?= htmlspecialchars($item['interest_insured']) ?></div>
-												<div class="text-muted small mb-1"><?= htmlspecialchars($item['risk_location']) ?></div>
-												<div class="text-primary font-monospace" style="font-size: 85%;"><?= htmlspecialchars($item['ojk_description']) ?></div>
-
-												<input type="hidden" name="items[<?= $item['id'] ?>][interest_insured]" value="<?= $item['interest_insured'] ?>">
-												<input type="hidden" name="items[<?= $item['id'] ?>][risk_location]" value="<?= $item['risk_location'] ?>">
-												<input type="hidden" name="items[<?= $item['id'] ?>][sum_insured]" class="sum-insured-raw" value="<?= $item['sum_insured'] ?>">
-
-												<input type="hidden" class="limit-min" value="<?= $item['min_limit'] ?>">
-												<input type="hidden" class="limit-max" value="<?= $item['max_limit'] ?>">
-											</td>
-											<td class="text-center">
-												<span class="badge bg-pink text-white">Kelas <?= $item['construction_class'] ?></span>
-											</td>
-											<td class="text-center font-monospace bg-light" style="font-size: 85%;">
-												<span class="text-danger"><?= number_format($item['min_limit'], 4, ',', '.') ?>%</span><br>s/d<br>
-												<span class="text-danger"><?= number_format($item['max_limit'], 4, ',', '.') ?>%</span>
-											</td>
-											<td class="bg-blue-lt">
-												<div class="input-group mb-3">
-													<input type="number" name="items[<?= $item['id'] ?>][rate_percentage]"
-														class="form-control form-control text-right font-monospace font-weight-bold text-primary input-rate-ojk"
-														data-index="<?= $idx ?>" value="<?= $item['rate_percentage'] ?>" step="0.0001" readonly>
-													<div class="input-group-append">
-														<span class="input-group-text">%</span>
-													</div>
+							<div class="card-body">
+								<div class="row">
+									<div class="col-md-6">
+										<div class="form-group mb-3">
+											<label class="text-muted small mb-1 d-block">No. Placing Slip</label>
+											<span class="font-weight-bold text-primary h5 font-monospace"><?= $placing['placing_no'] ?></span>
+										</div>
+										<div class="form-group mb-3">
+											<label class="text-muted small mb-1 d-block">Nama Klien / Tertanggung</label>
+											<span class="font-weight-bold text-dark"><?= $placing['client_name'] ?> <?= !empty($placing['insured_name_qq']) ? '(QQ. ' . $placing['insured_name_qq'] . ')' : '' ?></span>
+										</div>
+									</div>
+									<div class="col-md-6">
+										<div class="form-group mb-3">
+											<label class="text-muted small mb-1 d-block">Jenis Penutupan (Type of Cover)</label>
+											<span class="font-weight-bold text-dark"><?= $placing['type_of_cover'] ?></span>
+										</div>
+										<div class="form-group mb-3">
+											<label class="text-muted small mb-1 d-block font-weight-bold text-purple">Tentukan Periode Pertanggungan</label>
+											<div class="row g-2">
+												<div class="col-6">
+													<input type="date" name="period_start" class="form-control form-control-sm font-monospace font-weight-bold"
+														value="<?= !empty($placing['period_start']) ? date('Y-m-d', strtotime($placing['period_start'])) : date('Y-m-d') ?>" required>
 												</div>
-												<div class="text-danger font-weight-bold mt-1 error-msg-ojk" id="err-<?= $idx ?>" style="font-size: 75%; display:none;"></div>
-											</td>
-											<td class="text-right font-monospace font-weight-bold text-dark text-premium-row align-middle" id="txt-premium-display-<?= $idx ?>">
-												IDR 0,00
-											</td>
-										</tr>
-									<?php endforeach; ?>
-								</tbody>
-							</table>
-						</div>
-					</div>
-				</div>
-
-				<div class="col-md-5 mt-4">
-					<div class="card shadow-sm">
-						<div class="card-header bg-light">
-							<h5 class="card-title font-weight-bold text-dark"><?= tabler_icon('credit-card') ?> Metode Pembayaran Premi</h5>
-						</div>
-						<div class="card-body">
-							<div class="mb-3">
-								<label class="form-label required">Pilih Struktur Pembayaran</label>
-								<select name="payment_method" id="payment-method" class="form-control font-weight-bold text-primary" required>
-									<option value="tempo">TEMPO / CASH BEFORE COVER (FULL PREMI 30 HARI)</option>
-									<option value="installment">INSTALLMENT (CICILAN TERMIN BERKALA)</option>
-								</select>
-							</div>
-
-							<div class="row g-2 mb-3">
-								<div class="col-6">
-									<label class="form-label small text-muted">Batas Penawaran (Days)</label>
-									<input type="number" name="validity_days" class="form-control form-control-sm" value="14" min="1" required>
-								</div>
-								<div class="col-6">
-									<label class="form-label small text-muted">Batas Bayar Invoice (Days)</label>
-									<input type="number" name="payment_method_days" class="form-control form-control-sm" value="30" min="1" required>
-								</div>
-							</div>
-
-							<div id="panel-installment" style="display: none;" class="border p-3 rounded bg-light">
-								<div class="d-flex justify-content-between align-items-center mb-2">
-									<span class="font-weight-bold text-muted small"><i class="ti ti-calendar-time"></i> Matriks Jadwal Penagihan Termin</span>
-									<button type="button" class="btn btn-sm text-white btn-success font-weight-bold" id="btn-add-term"><?= tabler_icon('plus') ?> Tambah Termin</button>
-								</div>
-								<div class="table-responsive">
-									<table class="table table-sm table-transparent text-nowrap">
-										<thead class="thead-light text-uppercase">
-											<tr style="font-size: 85%;">
-												<th width="10">#</th>
-												<th width="20" class="text-center">Alokasi (%)</th>
-												<th width="30" class="text-right">Nominal Cicilan<br>(IDR)</th>
-												<th>Jatuh Tempo</th>
-												<th width="" class="text-center">Hapus</th>
-											</tr>
-										</thead>
-										<tbody id="wrapper-terms">
-											<tr class="term-row">
-												<td class="text-center wrapper-index font-weight-bold text-primary align-middle">1</td>
-												<td><input type="number" name="installments[0][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" placeholder="100" min="1" max="100" value="100" required></td>
-												<td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display">IDR 0,00</td>
-												<td><input type="date" name="installments[0][due_date]" class="form-control form-control-sm font-monospace" value="<?= date('Y-m-d') ?>" required></td>
-												<td class="text-center text-muted align-middle">—</td>
-											</tr>
-										</tbody>
-										<tfoot>
-											<tr class="bg-light font-weight-bold" id="row-validation-status" style="font-size: 90%;">
-												<td class="text-right" colspan="2">TOTAL ALOKASI: <span id="txt-total-pct">100%</span></td>
-												<td class="text-right font-monospace text-primary" id="txt-total-nominal-terms" colspan="2">IDR 0,00</td>
-												<td></td>
-											</tr>
-										</tfoot>
-									</table>
-								</div>
-								<div class="alert alert-important alert-danger mt-2 py-2 shadow-sm" id="alert-pct-invalid" style="display: none; font-size: 85%;">
-									<?= tabler_icon('alert-triangle') ?> <span id="lbl-pct-error-msg">Total persentase installment harus tepat 100%!</span>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-
-				<div class="col-md-7 mt-4">
-					<div class="card shadow-sm">
-						<div class="card-header bg-light">
-							<h5 class="card-title font-weight-bold text-dark"><?= tabler_icon('calculator') ?> Ringkasan Invoice Bill Kalkulator</h5>
-						</div>
-						<div class="card-body">
-							<div class="row g-2 mb-2">
-								<div class="col-6"><label class="form-label small text-muted">Brokerage Discount Hak Nasabah (%)</label></div>
-								<div class="col-6">
-									<div class="input-group input-group-flat">
-										<input type="number" name="discount_percentage" id="discount-pct" class="form-control form-control	 text-right font-monospace" placeholder="0.00" step="0.01" min="0" max="100">
-										<span class="input-group-text font-monospace small bg-light">%</span>
+												<div class="col-6">
+													<input type="date" name="period_end" class="form-control form-control-sm font-monospace font-weight-bold"
+														value="<?= !empty($placing['period_end']) ? date('Y-m-d', strtotime($placing['period_end'])) : date('Y-m-d', strtotime('+1 year')) ?>" required>
+												</div>
+											</div>
+										</div>
 									</div>
 								</div>
 							</div>
+						</div>
 
-							<div class="row g-2 mb-2">
-								<div class="col-6"><label class="form-label small text-muted">Biaya Administrasi & Buku Polis Resmi (IDR)</label></div>
-								<div class="col-6"><input type="text" name="policy_cost" id="policy-cost" class="form-control form-control-sm text-right font-monospace calc-trigger font-weight-bold" value="50.000" required></div>
+						<!-- CARD 2: COMPLIANCE OJK -->
+						<div class="card shadow mb-4">
+							<div class="card-header">
+								<strong class="card-title">Matriks Kepatuhan Batas Tarif Premi OJK</strong>
 							</div>
-
-							<div class="row g-2 mb-3">
-								<div class="col-6"><label class="form-label small text-muted">Bea Meterai Dokumen Negara Hukum (IDR)</label></div>
-								<div class="col-6"><input type="text" name="stamp_duty" id="stamp-duty" class="form-control form-control-sm text-right font-monospace calc-trigger font-weight-bold" value="10.000" required></div>
+							<div class="card-body p-0">
+								<div class="table-responsive">
+									<table class="table table-bordered table-hover m-0" style="font-size: 12px;">
+										<thead class="thead-light">
+											<tr>
+												<th>Okupasi / Risiko</th>
+												<th width="180" class="text-right">Sum Insured (IDR)</th>
+												<th width="120" class="text-center">Suku Rate (%)</th>
+												<th width="110" class="text-center">Batas OJK</th>
+											</tr>
+										</thead>
+										<tbody>
+											<?php foreach ($items as $idx => $item): ?>
+												<tr class="compliance-row">
+													<td>
+														<strong class="text-dark">[<?= $item['occupancy_code'] ?>]</strong>
+														<div class="small text-muted text-truncate" style="max-width: 280px;"><?= $item['ojk_description'] ?></div>
+														<input type="hidden" name="items[<?= $item['id'] ?>][occupancy_code]" value="<?= $item['occupancy_code'] ?>">
+														<input type="hidden" name="items[<?= $item['id'] ?>][interest_insured]" value="<?= htmlspecialchars($item['interest_insured']) ?>">
+														<input type="hidden" name="items[<?= $item['id'] ?>][risk_location]" value="<?= htmlspecialchars($item['risk_location']) ?>">
+														<input type="hidden" class="sum-insured-raw" name="items[<?= $item['id'] ?>][sum_insured]" value="<?= $item['sum_insured'] ?>">
+														<input type="hidden" class="limit-min" value="<?= $item['min_limit'] ?>">
+														<input type="hidden" class="limit-max" value="<?= $item['max_limit'] ?>">
+													</td>
+													<td class="text-right font-monospace font-weight-bold align-middle">
+														<?= number_format($item['sum_insured'], 2, ',', '.') ?>
+													</td>
+													<td class="align-middle">
+														<input type="number" name="items[<?= $item['id'] ?>][rate_percentage]"
+															class="form-control form-control-sm text-right font-monospace font-weight-bold input-rate-ojk text-primary"
+															data-index="<?= $idx ?>" value="<?= number_format($item['rate_percentage'], 4, '.', '') ?>" step="0.0001" min="0">
+														<div class="text-danger font-weight-bold mt-1 error-msg-ojk" id="err-<?= $idx ?>" style="font-size: 11px; display:none;"></div>
+													</td>
+													<td class="text-center align-middle font-monospace small text-muted">
+														<span class="text-danger"><?= number_format($item['min_limit'], 4, ',', '.') ?>%</span><br>s/d<br>
+														<span class="text-danger"><?= number_format($item['max_limit'], 4, ',', '.') ?>%</span>
+													</td>
+												</tr>
+											<?php endforeach; ?>
+										</tbody>
+									</table>
+								</div>
 							</div>
+						</div>
 
-							<hr class="my-2">
+						<!-- CARD 3: PAYMENT METHOD -->
+						<div class="card shadow mb-4">
+							<div class="card-header">
+								<strong class="card-title">Metode Pembayaran Premi</strong>
+							</div>
+							<div class="card-body">
+								<div class="row mb-3">
+									<div class="col-md-12">
+										<label class="form-label font-weight-bold">Pilih Struktur Pembayaran</label>
+										<select name="payment_method" id="payment-method" class="form-control font-weight-bold text-primary">
+											<option value="tempo">TEMPO / CASH BEFORE COVER (FULL PREMI 30 HARI)</option>
+											<option value="installment">INSTALLMENT (CICILAN TERMIN BERKALA)</option>
+										</select>
+									</div>
+								</div>
 
-							<div class="table-responsive">
-								<table class="table table-transparent table-sm font-monospace table-borderless">
+								<div class="row mb-3">
+									<div class="col-6">
+										<label class="small text-muted font-weight-bold">Batas Penawaran (Days)</label>
+										<input type="number" name="validity_days" class="form-control form-control-sm" value="14" min="1" required>
+									</div>
+									<div class="col-6">
+										<label class="small text-muted font-weight-bold">Batas Bayar Invoice (Days)</label>
+										<input type="number" name="payment_method_days" class="form-control form-control-sm" value="30" min="1" required>
+									</div>
+								</div>
+
+								<!-- TINYDASH INSTALLMENT PANEL -->
+								<div id="panel-installment" class="border p-3 rounded bg-light" style="display: none;">
+									<div class="d-flex align-items-center justify-content-between mb-2">
+										<strong class="small text-muted text-uppercase">Matriks Jadwal Penagihan Termin</strong>
+										<button type="button" class="btn btn-sm btn-success text-white font-weight-bold" id="btn-add-term">+ Tambah Termin</button>
+									</div>
+									<div class="table-responsive">
+										<table class="table table-sm table-bordered bg-white m-0" style="font-size: 12px;">
+											<thead class="thead-light">
+												<tr>
+													<th width="40" class="text-center">#</th>
+													<th width="100" class="text-center">Alokasi (%)</th>
+													<th class="text-right">Nominal Cicilan (IDR)</th>
+													<th width="160">Jatuh Tempo</th>
+													<th width="40" class="text-center">Hapus</th>
+												</tr>
+											</thead>
+											<tbody id="wrapper-terms">
+												<tr>
+													<td class="text-center wrapper-index font-weight-bold text-primary align-middle">1</td>
+													<td><input type="number" name="installments[0][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" placeholder="100" min="1" max="100" value="100" required></td>
+													<td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display">IDR 0,00</td>
+													<td><input type="date" name="installments[0][due_date]" class="form-control form-control-sm font-monospace" value="<?= date('Y-m-d') ?>" required></td>
+													<td class="text-center text-muted align-middle">—</td>
+												</tr>
+											</tbody>
+											<tfoot>
+												<tr class="bg-light font-weight-bold">
+													<td class="text-right align-middle" colspan="2">TOTAL ALOKASI: <span id="txt-total-pct" class="text-primary">100%</span></td>
+													<td class="text-right font-monospace text-primary align-middle" id="txt-total-nominal-terms" colspan="2">IDR 0,00</td>
+													<td></td>
+												</tr>
+											</tfoot>
+										</table>
+									</div>
+									<div class="alert alert-danger mt-2 py-2" id="alert-pct-invalid" style="display: none; font-size: 12px;">
+										Total persentase installment harus tepat 100%!
+									</div>
+								</div>
+							</div>
+						</div>
+
+						<!-- CARD 4: ASURANSI SINDIKASI (SEKARANG BERDIRI SENDIRI DI COL-8) -->
+						<div id="panel-first-class-sindikasi" class="card shadow mb-4" style="display: none;">
+							<div class="card-header d-flex align-items-center justify-content-between">
+								<strong class="card-title text-primary m-0">Co-Insurance</strong>
+								<button type="button" id="btn-add-insurer-row" class="btn btn-sm btn-outline-primary font-weight-bold">+ Tambah Anggota Sindikasi</button>
+							</div>
+							<div class="card-body p-0">
+								<div class="table-responsive">
+									<table class="table table-bordered m-0 align-middle" id="table-sindikasi" style="font-size: 12px;">
+										<thead class="thead-light">
+											<tr>
+												<th>Nama Perusahaan Asuransi Rekanan</th>
+												<th width="120">Tipe Kedudukan</th>
+												<th width="130">Porsi Share (%)</th>
+												<th width="50" class="text-center">Hapus</th>
+											</tr>
+										</thead>
+										<tbody id="wrapper-sindikasi-rows">
+											<tr>
+												<td>
+													<select name="sindikasi[0][insurer_id]" class="form-control form-control-sm select-insurer-item" required>
+														<option value="" disabled selected>-- Pilih Perusahaan Asuransi --</option>
+														<?php foreach ($insurers_list as $ins): ?>
+															<?php if (strtoupper($ins['name']) !== 'FIRST CLASS INSURANCE'): ?>
+																<option value="<?= $ins['id'] ?>"><?= $ins['name'] ?></option>
+															<?php endif; ?>
+														<?php endforeach; ?>
+													</select>
+												</td>
+												<td>
+													<select name="sindikasi[0][type]" class="form-control form-control-sm font-weight-bold text-primary">
+														<option value="lead">LEAD</option>
+													</select>
+												</td>
+												<td>
+													<div class="input-group input-group-sm">
+														<input type="number" name="sindikasi[0][share_percentage]" class="form-control text-center insurer-share-pct font-weight-bold" value="100.00" step="0.01" min="0.01" max="100" required>
+														<div class="input-group-append"><span class="input-group-text">%</span></div>
+													</div>
+												</td>
+												<td class="text-center align-middle">
+													<button type="button" class="btn btn-sm btn-light text-muted disabled">X</button>
+												</td>
+											</tr>
+										</tbody>
+									</table>
+								</div>
+							</div>
+							<div class="card-footer bg-light text-right font-monospace font-weight-bold text-danger h5 m-0 py-2" id="txt-total-share-sindikasi">
+								Total Akumulasi Share: 100.00%
+							</div>
+						</div>
+					</div>
+
+					<!-- RIGHT COLUMN: CALCULATION PANEL -->
+					<div class="col-md-4">
+						<div class="card shadow border-dark mb-4">
+							<div class="card-header bg-dark text-white">
+								<strong class="card-title text-white">Ringkasan Invoice Bill</strong>
+							</div>
+							<div class="card-body">
+								<div class="form-group mb-3 pb-2 border-bottom">
+									<label class="text-muted small mb-1 d-block">Underwriter Penanggung Hulu</label>
+									<span class="font-weight-bold text-dark h5 d-block text-uppercase"><?= $placing['insurer_name'] ?></span>
+									<input type="hidden" name="insurer_name" value="<?= $placing['insurer_name'] ?>">
+								</div>
+
+								<div class="form-group mb-2">
+									<label class="small text-muted font-weight-bold">Suku Komisi Pialang / Brokerage Fee (%)</label>
+									<div class="input-group input-group-sm">
+										<input type="number" name="brokerage_fee_percentage" id="brokerage-fee-pct" class="form-control text-right font-monospace font-weight-bold text-success" value="20.00" step="0.01" min="0" max="100" required>
+										<div class="input-group-append"><span class="input-group-text">%</span></div>
+									</div>
+								</div>
+
+								<div class="form-group mb-2">
+									<label class="small text-muted font-weight-bold">Brokerage Discount Hak Klien</label>
+									<div class="btn-group btn-group-sm btn-block mb-2" role="group">
+										<button type="button" class="btn btn-outline-primary active discount-mode-btn" data-mode="percentage">% Persentase</button>
+										<button type="button" class="btn btn-outline-primary discount-mode-btn" data-mode="nominal">Rp Nominal</button>
+									</div>
+
+									<div id="wrap-discount-pct">
+										<div class="input-group input-group-sm">
+											<input type="number" id="discount-pct" class="form-control text-right font-monospace font-weight-bold" placeholder="0.00" value="0.00" step="0.01" min="0" max="100">
+											<div class="input-group-append"><span class="input-group-text">%</span></div>
+										</div>
+									</div>
+
+									<div id="wrap-discount-nominal" style="display:none;">
+										<div class="input-group input-group-sm">
+											<div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+											<input type="text" id="discount-nominal" class="form-control text-right font-monospace font-weight-bold calc-trigger" placeholder="0" value="0">
+										</div>
+									</div>
+									<div class="alert alert-danger mt-1 py-1 px-2" id="warn-discount-capped" style="display:none; font-size:11px;">
+										Nominal diskon melebihi Gross Premium. Submit dikunci sampai diperbaiki.
+									</div>
+								</div>
+
+								<!-- INI YANG DIKIRIM KE BACKEND, BUKAN discount_percentage MENTAH -->
+								<input type="hidden" name="discount_mode" id="discount-mode-hidden" value="percentage">
+								<input type="hidden" name="discount_nominal" id="discount-nominal-hidden" value="0">
+								<input type="hidden" name="discount_percentage" id="discount-pct-hidden" value="0">
+
+								<div class="form-group mb-3">
+									<div class="custom-control custom-switch">
+										<input type="checkbox" class="custom-control-input" name="is_discount_cuts_brokerage" id="is-discount-cuts-brokerage" value="1">
+										<label class="custom-control-label font-weight-bold text-purple small" for="is-discount-cuts-brokerage">Potong dari Brokerage Fee (Komisi Kita)</label>
+									</div>
+								</div>
+
+								<div class="form-group mb-2">
+									<label class="small text-muted mb-1 font-weight-bold">Biaya Polis (Policy Cost)</label>
+									<input type="text" name="policy_cost" id="policy-cost" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" value="50.000" required>
+								</div>
+								<div class="form-group mb-3">
+									<label class="small text-muted mb-1 font-weight-bold">Meterai (Stamp Duty)</label>
+									<input type="text" name="stamp_duty" id="stamp-duty" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" value="10.000" required>
+								</div>
+
+								<hr class="my-3">
+
+								<table class="table table-sm table-borderless font-monospace small text-dark mb-0">
 									<tr>
-										<td class="text-muted text-uppercase">Accumulation Sum Insured (TSI):</td>
-										<td class="text-right font-weight-bold h5 mb-0 text-dark" id="txt-tsi">IDR 0,00</td>
+										<td class="text-muted text-uppercase">Total TSI Asset:</td>
+										<td class="text-right font-weight-bold" id="txt-tsi">IDR 0,00</td>
 									</tr>
 									<tr>
-										<td class="text-muted text-uppercase">Total Gross Premium OJK Base:</td>
-										<td class="text-right font-weight-bold text-dark" id="txt-gross">IDR 0,00</td>
+										<td class="text-muted text-uppercase">Gross Premium OJK:</td>
+										<td class="text-right font-weight-bold" id="txt-gross">IDR 0,00</td>
 									</tr>
 									<tr>
-										<td class="text-warning text-uppercase font-weight-bold"><i class="ti ti-scissors"></i> Brokerage Discount Cutout:</td>
+										<td class="text-danger text-uppercase font-weight-bold">Discount Klien:</td>
 										<td class="text-right font-weight-bold text-danger" id="txt-discount">- IDR 0,00</td>
 									</tr>
-									<tr class="bg-blue-lt font-weight-bold" style="font-size: 110%;">
-										<td class="text-primary text-uppercase p-2">Grand Total Net Premium Bill:</td>
-										<td class="text-right text-primary p-2 h3 mb-0" id="txt-grand-total">IDR 0,00</td>
+									<tr class="border-top">
+										<td class="text-muted text-uppercase small font-weight-bold">Gross Brokerage:</td>
+										<td class="text-right font-weight-bold text-success" id="txt-brokerage-gross">IDR 0,00</td>
+									</tr>
+
+									<tr>
+										<td class="text-muted text-uppercase small font-weight-bold">Net Brokerage:</td>
+										<td class="text-right font-weight-bold text-purple" id="txt-brokerage-net">IDR 0,00</td>
+									</tr>
+									<tr class="border-top table-primary font-weight-bold" style="font-size: 115%;">
+										<td class="p-2 text-primary">GRAND TOTAL BILL:</td>
+										<td class="p-2 text-right text-primary h4 mb-0" id="txt-grand-total">IDR 0,00</td>
 									</tr>
 								</table>
 							</div>
-						</div>
-
-						<div class="card-footer text-right bg-light">
-							<a href="<?= base_url('asuransi/quotation') ?>" class="btn btn-link link-secondary">Batal</a>
-							<button type="submit" class="btn btn-primary font-weight-bold shadow-sm">
-								<?= tabler_icon('shield-lock') ?> Kunci & Terbitkan Dokumen Penawaran
-							</button>
+							<div class="card-footer bg-light p-2">
+								<button type="submit" class="btn btn-primary btn-block font-weight-bold shadow" id="btn-submit-quotation">
+									Kunci & Terbitkan Quotation
+								</button>
+							</div>
 						</div>
 					</div>
 				</div>
-			</div>
-		</form>
-
+			</form>
+		</div>
 	</div>
 </div>
 
@@ -277,42 +370,32 @@
 <script>
 	$(document).ready(function() {
 		let termIndex = 1;
-		const iconTrash = <?= json_encode(tabler_icon('trash')) ?>;
+		let insurerIndex = 1;
+		let discountMode = 'percentage';
+		let lastTotalPremiumGross = 0; // [BARU] state mode diskon aktif
+		const masterInsurersRaw = `<?php foreach ($insurers_list as $ins): ?><?php if (strtoupper($ins['name']) !== 'FIRST CLASS INSURANCE'): ?><option value="<?= $ins['id'] ?>"><?= htmlspecialchars($ins['name']) ?></option><?php endif; ?><?php endforeach; ?>`;
 
-		// 1. ENGINE AUTOMATED REAL-TIME COMPLIANCE & ROW CALCULATOR
 		function checkAndCalculateRow(element) {
 			let idx = element.data('index');
 			let rateInput = parseFloat(element.val()) || 0;
-
-			let row = $('#row-' + idx);
+			let row = element.closest('.compliance-row');
 			let errMsg = $('#err-' + idx);
 
 			let minLimit = parseFloat(row.find('.limit-min').val()) || 0;
 			let maxLimit = parseFloat(row.find('.limit-max').val()) || 0;
 			let sumInsured = parseFloat(row.find('.sum-insured-raw').val()) || 0;
 
-			let rowPremium = (sumInsured * rateInput) / 100;
-			$('#txt-premium-display-' + idx).text('IDR ' + new Intl.NumberFormat('id-ID', {
-				minimumFractionDigits: 2,
-				maximumFractionDigits: 2
-			}).format(rowPremium));
-
 			if (rateInput > 0 && (rateInput < minLimit || rateInput > maxLimit)) {
 				row.addClass('table-danger');
-				errMsg.html('<i class="ti ti-alert-triangle"></i> Batas OJK Melanggar! Range valid: ' + minLimit.toFixed(4) + '% - ' + maxLimit.toFixed(4) + '%').show();
+				errMsg.html('Batas OJK Melanggar!').show();
 			} else {
 				row.removeClass('table-danger');
 				errMsg.html('').hide();
 			}
-
 			validateAndLockSystem();
 		}
 
-		$('.input-rate-ojk').each(function() {
-			checkAndCalculateRow($(this));
-		});
-
-		// 2. CORE MATHEMATICS CALCULATOR FOR ENTERPRISE INVOICING & INSTALLMENTS
+		// CORE MATHEMATICS CALCULATOR
 		function calculateGrandTotal() {
 			let totalSumInsured = 0;
 			let totalPremiumGross = 0;
@@ -325,13 +408,51 @@
 				totalPremiumGross += (si * rate) / 100;
 			});
 
-			let discountPct = parseFloat($('#discount-pct').val()) || 0;
-			let discountNominal = (totalPremiumGross * discountPct) / 100;
+			let brokerageFeePct = parseFloat($('#brokerage-fee-pct').val()) || 0;
+			let isCutsBrokerage = $('#is-discount-cuts-brokerage').is(':checked');
+
+			// [BARU] Hitung diskon berdasarkan mode aktif, dengan guard division by zero
+			let discountPctInput = parseFloat($('#discount-pct').val()) || 0;
+			let discountNominalInput = parseFloat(($('#discount-nominal').val() || '0').replace(/\./g, '')) || 0;
+
+			let discountNominal = 0;
+			let discountPctFinal = 0;
+
+			if (discountMode === 'percentage') {
+				discountNominal = (totalPremiumGross * discountPctInput) / 100;
+				discountPctFinal = discountPctInput;
+			} else {
+				// Cap nominal ke totalPremiumGross supaya tidak bikin total jadi negatif (guard sisi UI saja, backend tetap wajib validasi ulang)
+				discountNominal = totalPremiumGross > 0 ?
+					Math.min(discountNominalInput, totalPremiumGross) :
+					0;
+				discountPctFinal = totalPremiumGross > 0 ?
+					(discountNominal / totalPremiumGross) * 100 :
+					0;
+
+				// Kasih warning visual kalau nominal yang diketik user melebihi gross premium
+				if (discountNominalInput > totalPremiumGross && totalPremiumGross > 0) {
+					$('#warn-discount-capped').show();
+				} else {
+					$('#warn-discount-capped').hide();
+				}
+			}
+
+			$('#discount-nominal-hidden').val(discountNominal.toFixed(2));
+			$('#discount-pct-hidden').val(discountPctFinal.toFixed(4));
+			$('#discount-mode-hidden').val(discountMode);
+
+			let brokerageGrossAmount = (totalPremiumGross * brokerageFeePct) / 100;
+
+			let netPremiumBase = totalPremiumGross - discountNominal;
+			let brokerageNetAmount = brokerageGrossAmount;
+
+			if (isCutsBrokerage) {
+				brokerageNetAmount = brokerageGrossAmount - discountNominal;
+			}
 
 			let policyCost = parseFloat($('#policy-cost').val().replace(/\./g, '')) || 0;
 			let stampDuty = parseFloat($('#stamp-duty').val().replace(/\./g, '')) || 0;
-
-			let netPremiumBase = totalPremiumGross - discountNominal;
 			let grandTotal = netPremiumBase + policyCost + stampDuty;
 
 			const fmt = new Intl.NumberFormat('id-ID', {
@@ -342,71 +463,115 @@
 			$('#txt-gross').text('IDR ' + fmt.format(totalPremiumGross));
 			$('#txt-discount').text('- IDR ' + fmt.format(discountNominal));
 			$('#txt-grand-total').text('IDR ' + fmt.format(grandTotal));
+			$('#txt-brokerage-gross').text('IDR ' + fmt.format(brokerageGrossAmount));
+			$('#txt-brokerage-net').text('IDR ' + fmt.format(brokerageNetAmount));
 
-			// KALKULASI NOMINAL RUPIAH TIAP BARIS TERMIN CICILANSecara Real-Time
-			let totalNominalTermsCombined = 0;
+			// TERMS BREAKDOWN
 			$('#wrapper-terms tr').each(function(index) {
 				let pct = parseFloat($(this).find('.term-pct').val()) || 0;
-
-				// Rumus Backend: (Net Premium * Pct) / 100
 				let termAmount = (netPremiumBase * pct) / 100;
-
-				// Jika termin 1, tumpuk beban biaya admin dan meterai statis
 				if (index === 0) {
 					termAmount += (policyCost + stampDuty);
 				}
-
-				totalNominalTermsCombined += termAmount;
 				$(this).find('.term-nominal-display').text('IDR ' + fmt.format(termAmount));
 			});
 
-			$('#txt-total-nominal-terms').text('IDR ' + fmt.format(totalNominalTermsCombined));
+			lastTotalPremiumGross = totalPremiumGross;
+
+			$('#txt-total-nominal-terms').text('IDR ' + fmt.format(grandTotal));
 		}
 
-		calculateGrandTotal();
-
-		// 3. MASTER LOCK & VALIDATOR SYSTEM (FRONTEND COMPLIANCE GUARD)
+		// MASTER SYSTEM LOCKER
 		function validateAndLockSystem() {
 			let ojkViolations = $('.table-danger').length;
 			let isInstallment = ($('#payment-method').val() === 'installment');
-			let btnSubmit = $('#form-quotation button[type="submit"]');
+			let btnSubmit = $('#btn-submit-quotation');
+			let isFormValid = true;
 
-			let totalPct = 0;
 			if (isInstallment) {
+				let totalPct = 0;
 				$('.term-pct').each(function() {
 					totalPct += parseFloat($(this).val()) || 0;
 				});
 				$('#txt-total-pct').text(totalPct + '%');
+
+				if (Math.abs(totalPct - 100) > 0.01) {
+					isFormValid = false;
+					$('#row-validation-status').addClass('table-danger');
+					$('#alert-pct-invalid').show();
+				} else {
+					$('#row-validation-status').removeClass('table-danger');
+					$('#alert-pct-invalid').hide();
+				}
 			}
 
-			// Evaluasi Aturan Persentase Cicilan
-			if (isInstallment && Math.abs(totalPct - 100) > 0.01) {
-				$('#row-validation-status').addClass('table-danger').removeClass('bg-light text-primary');
-				$('#lbl-pct-error-msg').text('Total persentase installment wajib berjumlah tepat 100%. Akumulasi input Anda saat ini: ' + totalPct + '%');
-				$('#alert-pct-invalid').show();
+			// [BARU] VALIDASI NOMINAL DISKON MELEBIHI GROSS PREMIUM
+			if (discountMode === 'nominal') {
+				let discountNominalInput = parseFloat(($('#discount-nominal').val() || '0').replace(/\./g, '')) || 0;
 
-				btnSubmit.prop('disabled', true).addClass('btn-danger').removeClass('btn-primary').html('<i class="ti ti-lock"></i> Struktur Cicilan Salah (' + totalPct + '%)');
-				return;
+				if (discountNominalInput > lastTotalPremiumGross) {
+					isFormValid = false;
+					$('#warn-discount-capped').show();
+					$('#discount-nominal').addClass('is-invalid');
+				} else {
+					$('#warn-discount-capped').hide();
+					$('#discount-nominal').removeClass('is-invalid');
+				}
 			} else {
-				$('#row-validation-status').removeClass('table-danger').addClass('bg-light text-primary');
-				$('#alert-pct-invalid').hide();
+				$('#warn-discount-capped').hide();
+				$('#discount-nominal').removeClass('is-invalid');
 			}
 
-			// Evaluasi Aturan Suku Premi OJK
-			if (ojkViolations > 0) {
-				btnSubmit.prop('disabled', true).addClass('btn-danger').removeClass('btn-primary').html('<i class="ti ti-lock"></i> Ditolak Suku Premi OJK!');
+			let insurerNameHulu = `<?= isset($placing['insurer_name']) ? strtoupper($placing['insurer_name']) : '' ?>`;
+			if (insurerNameHulu.includes('FIRST CLASS')) {
+				let totalShare = 0;
+				$('.insurer-share-pct').each(function() {
+					totalShare += parseFloat($(this).val()) || 0;
+				});
+				$('#txt-total-share-sindikasi').text('Total Akumulasi Share: ' + totalShare.toFixed(2) + '%');
+
+				if (Math.abs(totalShare - 100) > 0.01) {
+					isFormValid = false;
+					$('#txt-total-share-sindikasi').addClass('text-danger').removeClass('text-success');
+				} else {
+					$('#txt-total-share-sindikasi').addClass('text-success').removeClass('text-danger');
+				}
+			}
+
+			if (ojkViolations > 0 || !isFormValid) {
+				btnSubmit.prop('disabled', true).addClass('btn-danger').removeClass('btn-primary');
 			} else {
-				btnSubmit.prop('disabled', false).addClass('btn-primary').removeClass('btn-danger').html('<i class="ti ti-shield-lock"></i> Kunci & Terbitkan Dokumen Penawaran');
+				btnSubmit.prop('disabled', false).addClass('btn-primary').removeClass('btn-danger');
 			}
 		}
 
-		// 4. ACTION EVENT DETECTOR FOR RE-CALCULATION
-		$(document).on('input keyup change', '.input-rate-ojk, .term-pct, #discount-pct, .calc-trigger', function() {
+		// [BARU] TOGGLE MODE DISKON
+		$('.discount-mode-btn').click(function() {
+			discountMode = $(this).data('mode');
+			$('.discount-mode-btn').removeClass('active');
+			$(this).addClass('active');
+
+			if (discountMode === 'percentage') {
+				$('#wrap-discount-pct').show();
+				$('#wrap-discount-nominal').hide();
+			} else {
+				$('#wrap-discount-pct').hide();
+				$('#wrap-discount-nominal').show();
+			}
 			calculateGrandTotal();
 			validateAndLockSystem();
 		});
 
-		// 5. METODE PEMBAYARAN INTERACTIVE DROPDOWN PANEL TRIGGERS
+		// INTERACTIVE LISTENER
+		// [BARU] tambah #discount-nominal ke selector, hapus #discount-pct dari sini krn sudah dihandle bareng nominal di bawah biar konsisten
+		$(document).on('input keyup change', '.input-rate-ojk, .term-pct, #discount-pct, #discount-nominal, #brokerage-fee-pct, #is-discount-cuts-brokerage, .insurer-share-pct, .calc-trigger', function() {
+			if ($(this).hasClass('input-rate-ojk')) {
+				checkAndCalculateRow($(this));
+			}
+			calculateGrandTotal();
+			validateAndLockSystem();
+		});
+
 		$('#payment-method').change(function() {
 			if ($(this).val() === 'installment') {
 				$('#panel-installment').slideDown(250);
@@ -417,19 +582,16 @@
 			validateAndLockSystem();
 		});
 
-		// 6. OPERASIONAL JAVASCRIPT DINAMIS UNTUK MANIPULASI TERMIN CICILAN
+		// DYNAMIC TERMIN ADDITION
 		$('#btn-add-term').click(function() {
 			let htmlRow = `
-            <tr class="term-row">
-               <td class="text-center wrapper-index font-weight-bold text-primary align-middle"></td>
-               <td><input type="number" name="installments[${termIndex}][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" placeholder="0" min="1" max="100" required></td>
-               <td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display">IDR 0,00</td>
-               <td><input type="date" name="installments[${termIndex}][due_date]" class="form-control form-control-sm font-monospace" required value="<?= date('Y-m-d', strtotime('+30 days')) ?>"></td>
-               <td class="text-center align-middle">
-                  <button type="button" class="btn btn-sm btn-ghost-danger btn-remove-term">${iconTrash}</button>
-               </td>
-            </tr>
-         `;
+				<tr>
+					<td class="text-center wrapper-index font-weight-bold text-primary align-middle"></td>
+					<td><input type="number" name="installments[${termIndex}][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" min="1" max="100" required></td>
+					<td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display">IDR 0,00</td>
+					<td><input type="date" name="installments[${termIndex}][due_date]" class="form-control form-control-sm font-monospace" required value="<?= date('Y-m-d', strtotime('+30 days')) ?>"></td>
+					<td class="text-center align-middle"><button type="button" class="btn btn-sm btn-danger btn-remove-term">X</button></td>
+				</tr>`;
 			$('#wrapper-terms').append(htmlRow);
 			termIndex++;
 			reindexTerms();
@@ -450,11 +612,63 @@
 			});
 		}
 
+		// DETECT AND RENDER MULTI-INSURER
+		let insurerNameHulu = `<?= isset($placing['insurer_name']) ? strtoupper($placing['insurer_name']) : '' ?>`;
+		if (insurerNameHulu.includes('FIRST CLASS')) {
+			$('#panel-first-class-sindikasi').show();
+			toggleSindikasiRequired(true);
+		} else {
+			toggleSindikasiRequired(false);
+		}
+
+		function toggleSindikasiRequired(isRequired) {
+			$('#wrapper-sindikasi-rows select.select-insurer-item').prop('required', isRequired);
+			$('#wrapper-sindikasi-rows input.insurer-share-pct').prop('required', isRequired);
+		}
+
+		// DYNAMIC INSURER ADDITION
+		$('#btn-add-insurer-row').click(function() {
+			let htmlRow = `
+				<tr>
+					<td>
+						<select name="sindikasi[${insurerIndex}][insurer_id]" class="form-control form-control-sm select-insurer-item" required>
+							<option value="" disabled selected>-- Pilih Perusahaan Asuransi --</option>
+							${masterInsurersRaw}
+						</select>
+					</td>
+					<td>
+						<select name="sindikasi[${insurerIndex}][type]" class="form-control form-control-sm text-muted">
+							<option value="member">MEMBER</option>
+						</select>
+					</td>
+					<td>
+						<div class="input-group input-group-sm">
+							<input type="number" name="sindikasi[${insurerIndex}][share_percentage]" class="form-control text-center insurer-share-pct font-weight-bold" value="0.00" step="0.01" min="0.01" max="100" required>
+							<div class="input-group-append"><span class="input-group-text">%</span></div>
+						</div>
+					</td>
+					<td class="text-center align-middle"><button type="button" class="btn btn-sm btn-danger btn-remove-insurer">X</button></td>
+				</tr>`;
+			$('#wrapper-sindikasi-rows').append(htmlRow);
+			insurerIndex++;
+			calculateGrandTotal();
+			validateAndLockSystem();
+		});
+
+		$(document).on('click', '.btn-remove-insurer', function() {
+			$(this).closest('tr').remove();
+			calculateGrandTotal();
+			validateAndLockSystem();
+		});
+
 		$('.calc-trigger').on('keyup', function() {
 			let val = $(this).val().replace(/[^0-9]/g, '');
 			if (val !== '') {
 				$(this).val(new Intl.NumberFormat('id-ID').format(val));
 			}
 		});
+
+		calculateGrandTotal();
+		validateAndLockSystem();
 	});
 </script>

@@ -109,11 +109,19 @@
 									</div>
 								</div>
 							</div>
+
+							<div class="mb-3">
+								<label class="form-label">Currency</label>
+								<select name="currency" class="form-control form-control-sm select2">
+									<option value="IDR" selected>Rupiah (IDR)</option>
+									<option value="USD">US Dollar (USD)</option>
+								</select>
+							</div>
 						</div>
 					</div>
 				</div>
 
-				<div class="col-12 mt-3">
+				<!-- <div class="col-12 mt-3">
 					<div class="card card-body">
 						<div class="row">
 							<div class="col-md-6">
@@ -138,7 +146,7 @@
 							</div>
 						</div>
 					</div>
-				</div>
+				</div> -->
 
 				<div class="col-12 mt-3">
 					<div class="card">

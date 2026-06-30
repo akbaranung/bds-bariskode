@@ -33,7 +33,7 @@ class Quotation  extends BaseController
 
 		$data['offset']    = $offset;
 		$data['search']    = $search;
-		$data['pageTitle'] = 'Quotation Slip (Penawaran)';
+		$data['title'] = 'Quotation Slip (Penawaran)';
 
 		$this->loadView('pages/asuransi/quotation/index', $data);
 	}
@@ -51,7 +51,7 @@ class Quotation  extends BaseController
 
 		// Tarik data klien yang berhak diakses oleh cabang marketing terkait
 		$data['clients']   = $this->client_m->getData(100, 0, null, $branchScope);
-		$data['pageTitle'] = 'Buat Quotation Baru';
+		$data['title'] = 'Buat Quotation Baru';
 
 		$this->loadView('app/pages/quotation/create', $data);
 	}
@@ -62,167 +62,272 @@ class Quotation  extends BaseController
 	 */
 	public function store()
 	{
-		// 1. GEMBOK AKSES SINKRON: Berikan hak simpan data kepada Underwriter
 		$this->requireRole(['superadmin', 'marketing', 'underwriter']);
 
-		$placingSlipId = $this->input->post('placing_slip_id', true);
-
-		// 2. RUN VALIDASI ATURAN FORM INDUK
-		$this->form_validation->set_rules('client_id', 'Nama Klien/Nasabah', 'required|numeric');
-		$this->form_validation->set_rules('type_of_cover', 'Jenis Jaminan Asuransi', 'required|max_length[255]');
-		$this->form_validation->set_rules('period_start', 'Tanggal Mulai', 'required');
-		$this->form_validation->set_rules('period_end', 'Tanggal Berakhir', 'required');
-		$this->form_validation->set_rules('insurer_name', 'Nama Perusahaan Asuransi', 'required|max_length[255]');
+		// 1. FORM VALIDATION STANDAR SECARA KETAT
+		$this->form_validation->set_rules('placing_slip_id', 'ID Placing Slip', 'required|integer');
 		$this->form_validation->set_rules('payment_method', 'Metode Pembayaran', 'required|in_list[tempo,installment]');
-		$this->form_validation->set_rules('placing_slip_id', 'Referensi Berkas Placing', 'required|numeric');
+		$this->form_validation->set_rules('validity_days', 'Batas Penawaran', 'required|integer|greater_than');
+		$this->form_validation->set_rules('payment_method_days', 'Batas Bayar', 'required|integer|greater_than');
+		$this->form_validation->set_rules('brokerage_fee_percentage', 'Suku Komisi Pialang', 'required|numeric');
+		$this->form_validation->set_rules('discount_mode', 'Mode Diskon', 'required|in_list[percentage,nominal]');
 
-		if ($this->form_validation->run() == FALSE) {
+		if ($this->form_validation->run() === FALSE) {
 			$this->session->set_flashdata('error', validation_errors());
-			$redirectUrl = $placingSlipId ? 'asurasni/quotation/convert_from_placing/' . $placingSlipId : 'asuransi/quotation/index';
-			redirect($redirectUrl);
+			redirect($_SERVER['HTTP_REFERER']);
+			exit;
 		}
 
-		$clientId = (int) $this->input->post('client_id', true);
-		$client   = $this->client_m->getById($clientId);
+		// 2. TARIK DATA RUJUKAN PLACING SLIP HULU
+		$this->load->model('Placing_model', 'placing_m');
+		$placingSlipId = (int) $this->input->post('placing_slip_id', true);
+		$placing       = $this->placing_m->getById($placingSlipId);
 
-		if (!$client) {
-			$this->session->set_flashdata('error', 'Data Nasabah tidak valid.');
-			redirect('asuransi/quotation/index');
+		if (!$placing || $placing['status'] !== 'approved') {
+			$this->session->set_flashdata('error', 'Gagal! Berkas rujukan Placing Slip tidak valid atau belum disetujui tarif preminya.');
+			redirect('asuransi/quotation');
+			exit;
 		}
 
-		$branchId = $this->authUser['branch_id'] ?? $client['branch_id'];
+		// 3. TANGKAP PARAMETER FINANSIAL INPUTAN FROM VIEW TINYDASH
+		$itemsInput        = $this->input->post('items');
+		$paymentMethod     = $this->input->post('payment_method', true);
+		$brokerageFeePct   = (float) $this->input->post('brokerage_fee_percentage', true);
+		$discountMode      = $this->input->post('discount_mode', true) === 'nominal' ? 'nominal' : 'percentage';
+		$discountNominalIn = (float) $this->input->post('discount_nominal', true);
+		$discountPctIn     = (float) $this->input->post('discount_percentage', true);
+		$isCutsBrokerage   = $this->input->post('is_discount_cuts_brokerage', true) ? 1 : 0;
 
+		$policyCost        = (float) str_replace('.', '', $this->input->post('policy_cost', true));
+		$stampDuty         = (float) str_replace('.', '', $this->input->post('stamp_duty', true));
+
+		// 4. REKALKULASI MATRIKS ITEM PREMI & DOUBLE LOCK GUARD REGULASI OJK
+		$totalSumInsured    = 0;
+		$totalPremiumGross  = 0;
+		$preparedItems      = [];
+
+		$complianceItems   = $this->placing_m->getItemsForCompliance($placingSlipId);
+		$complianceIndexed = array_column($complianceItems, null, 'id');
+
+		if (!empty($itemsInput)) {
+			foreach ($itemsInput as $itemId => $formItem) {
+				if (!isset($complianceIndexed[$itemId])) continue;
+
+				$comp           = $complianceIndexed[$itemId];
+				$ratePercentage = (float) $formItem['rate_percentage'];
+
+				// Validasi Kepatuhan Hukum Batas Regulasi SEOJK 2017 di Layer Backend
+				$cls      = $comp['construction_class'];
+				$minLimit = (float) $comp["rate_bawah_kelas_{$cls}"];
+				$maxLimit = (float) $comp["rate_atas_kelas_{$cls}"];
+
+				if ($ratePercentage > 0 && ($ratePercentage < $minLimit || $ratePercentage > $maxLimit)) {
+					$this->session->set_flashdata('error', "Gagal Simpan! Suku premi item [{$comp['occupancy_code']}] senilai {$ratePercentage}% melanggar aturan OJK ({$minLimit}% - {$maxLimit}%).");
+					redirect($_SERVER['HTTP_REFERER']);
+					exit;
+				}
+
+				$sumInsured    = (float) $comp['sum_insured'];
+				$premiumAmount = ($sumInsured * $ratePercentage) / 100;
+
+				$totalSumInsured   += $sumInsured;
+				$totalPremiumGross += $premiumAmount;
+
+				$preparedItems[] = [
+					'occupancy_code'   => $comp['occupancy_code'],
+					'interest_insured' => $comp['interest_insured'],
+					'risk_location'    => $comp['risk_location'],
+					'sum_insured'      => $sumInsured,
+					'rate_percentage'  => $ratePercentage,
+					'premium_amount'   => $premiumAmount
+				];
+			}
+		}
+
+		// 5. HITUNG NOMINAL DISKON & KOMISI NETT KANTOR (FINANCIAL REVISI ENGINE)
+		if ($discountMode === 'nominal') {
+			// Source of truth: nominal langsung dari user
+			$discountNominal = $discountNominalIn;
+
+			// GUARD: nominal tidak boleh lebih besar dari gross premium (pakai epsilon tolerance utk floating point)
+			if ($discountNominal > $totalPremiumGross + 0.01) {
+				$this->session->set_flashdata('error', 'Gagal Simpan! Nominal diskon (Rp ' . number_format($discountNominal, 0, ',', '.') . ') tidak boleh melebihi Gross Premium (Rp ' . number_format($totalPremiumGross, 0, ',', '.') . ').');
+				redirect($_SERVER['HTTP_REFERER']);
+				exit;
+			}
+
+			// Hitung balik persentase utk konsistensi reporting, guard div by zero
+			$discountPct = $totalPremiumGross > 0
+				? ($discountNominal / $totalPremiumGross) * 100
+				: 0;
+		} else {
+			$discountPct     = $discountPctIn;
+			$discountNominal = ($totalPremiumGross * $discountPct) / 100;
+		}
+
+		// Rumus komisi nett kantor — WAJIB dihitung sebelum dipakai di $parentData
+		$brokerageGross     = ($totalPremiumGross * $brokerageFeePct) / 100;
+		$brokerageNetAmount = $brokerageGross;
+		if ($isCutsBrokerage === 1) {
+			$brokerageNetAmount = $brokerageGross - $discountNominal;
+		}
+
+		$totalAmount = ($totalPremiumGross - $discountNominal) + $policyCost + $stampDuty;
+
+		// 6. DETEKSI & PROSES TRANSAKSI SAKTI CO-INSURANCE / SINDIKASI
+		$finalInsurerName      = $placing['insurer_name'];
+		$sindikasiInput        = $this->input->post('sindikasi');
+		$preparedSindikasiData = [];
+
+		if (strpos(strtoupper($placing['insurer_name']), 'FIRST CLASS') !== FALSE) {
+			if (empty($sindikasiInput)) {
+				$this->session->set_flashdata('error', 'Gagal Simpan! Untuk First Class Insurance, Anda wajib menentukan susunan anggota asuransi sindikasi.');
+				redirect($_SERVER['HTTP_REFERER']);
+				exit;
+			}
+
+			// Validasi Akumulasi Share Wajib Tepat 100% di Sisi Backend
+			$totalShareCheck = 0;
+			foreach ($sindikasiInput as $row) {
+				$totalShareCheck += (float) $row['share_percentage'];
+			}
+
+			if (abs($totalShareCheck - 100) > 0.01) {
+				$this->session->set_flashdata('error', "Gagal Simpan! Akumulasi porsi share sindikasi adalah {$totalShareCheck}%. Wajib tepat 100.00%.");
+				redirect($_SERVER['HTTP_REFERER']);
+				exit;
+			}
+
+			// Loop data sindikasi & cari siapa yang ditunjuk sebagai LEAD INSURER
+			foreach ($sindikasiInput as $row) {
+				$insId         = (int) $row['insurer_id'];
+				$insurerMaster = $this->db->get_where('insurers', ['id' => $insId])->row_array();
+				if (!$insurerMaster) continue;
+
+				$sharePct  = (float) $row['share_percentage'];
+				$shareType = $row['type'] === 'lead' ? 'lead' : 'member';
+
+				// Alokasi porsi nominal rupiah premi untuk masing-masing perusahaan rekanan
+				$premiumShareAmount = ($totalPremiumGross * $sharePct) / 100;
+
+				if ($shareType === 'lead') {
+					$finalInsurerName = $insurerMaster['name']; // OVERWRITE FIRST CLASS MENJADI NAMA KAPTEN (LEAD INSURER)
+				}
+
+				$preparedSindikasiData[] = [
+					'insurer_id'           => $insId,
+					'insurer_name'         => $insurerMaster['name'],
+					'type'                 => $shareType,
+					'share_percentage'     => $sharePct,
+					'premium_share_amount' => $premiumShareAmount
+				];
+			}
+		}
+
+		// 7. GENERATE NOMOR URUT DOKUMEN BARU
 		$this->load->model('User_model');
-		$branches = $this->User_model->getBranches();
+		$branches   = $this->User_model->getBranches();
 		$branchCode = 'HQ';
 		foreach ($branches as $b) {
-			if ($b['id'] == $branchId) {
+			if ($b['id'] == $this->authUser['branch_id']) {
 				$branchCode = $b['code'];
 				break;
 			}
 		}
-
 		$quotationNo = $this->quote_m->generateQuotationNumber($branchCode);
 
-		// 3. TANGKAP DAN KALKULASI MULTI-ITEM ASET (ARRAY LOOPING)
-		$inputItems = $this->input->post('items', true);
-		if (empty($inputItems) || !is_array($inputItems)) {
-			$this->session->set_flashdata('error', 'Gagal! Minimal harus memasukkan 1 rincian item aset yang dijaminkan.');
-			redirect('asuransi/quotation/convert_from_placing/' . $placingSlipId);
-		}
-
-		$preparedItems = [];
-		$totalSumInsured = 0;
-		$totalPremiumGross = 0;
-
-		foreach ($inputItems as $item) {
-			$sumInsured     = (float) $item['sum_insured'];
-			$ratePercentage = (float) $item['rate_percentage'];
-			$premiumAmount  = ($sumInsured * $ratePercentage) / 100;
-
-			$totalSumInsured   += $sumInsured;
-			$totalPremiumGross += $premiumAmount;
-
-			$preparedItems[] = [
-				'occupancy_code'   => $item['occupancy_code'],
-				'interest_insured' => $item['interest_insured'],
-				'risk_location'    => $item['risk_location'],
-				'sum_insured'      => $sumInsured,
-				'rate_percentage'  => $ratePercentage,
-				'premium_amount'   => $premiumAmount
-			];
-		}
-
-		// 4. HITUNG ELEMEN BIAYA SAMPINGAN FINANSIAL
-		$discountPercentage = (float) $this->input->post('discount_percentage', true);
-		$discountNominal    = ($totalPremiumGross * $discountPercentage) / 100;
-
-		$policyCost         = (float) str_replace(['.', ','], '', $this->input->post('policy_cost', true));
-		$stampDuty          = (float) str_replace(['.', ','], '', $this->input->post('stamp_duty', true));
-
-		$netPremiumBase     = $totalPremiumGross - $discountNominal; // Nilai Pokok Bersih Komersial
-		$totalAmount        = $netPremiumBase + $policyCost + $stampDuty;
-
-		// 5. VALIDASI & PREPARE PAYLOAD JADWAL CICILAN (IF METODE = INSTALLMENT)
-		$paymentMethod = $this->input->post('payment_method', true);
-		$preparedInstallments = [];
-
-		if ($paymentMethod === 'installment') {
-			$inputInstallments = $this->input->post('installments', true);
-			if (empty($inputInstallments) || !is_array($inputInstallments)) {
-				$this->session->set_flashdata('error', 'Gagal! Draf jadwal cicilan termin wajib diisi jika memilih metode Installment.');
-				redirect('asuransi/quotation/convert_from_placing/' . $placingSlipId);
-			}
-
-			$checkTotalPct = 0;
-			$termCounter = 1;
-			foreach ($inputInstallments as $inst) {
-				$pct = (float) $inst['percentage'];
-				$checkTotalPct += $pct;
-
-				// Alokasi hitungan matematika keuangan
-				$rowAmount = ($netPremiumBase * $pct) / 100;
-				// Jika termin 1, tumpuk 100% biaya admin dan meterai statis
-				if ($termCounter == 1) {
-					$rowAmount += ($policyCost + $stampDuty);
-				}
-
-				$preparedInstallments[] = [
-					'term_number' => $termCounter,
-					'percentage'  => $pct,
-					'due_date'    => $inst['due_date'],
-					'amount'      => $rowAmount
-				];
-				$termCounter++;
-			}
-
-			// Benteng Backend Guard: Total % cicilan wajib tepat 100%
-			if (abs($checkTotalPct - 100) > 0.01) {
-				$this->session->set_flashdata('error', 'Gagal menyimpan! Total persentase installment harus 100%. Input Anda: ' . $checkTotalPct . '%');
-				redirect('asuransi/quotation/convert_from_placing/' . $placingSlipId);
-			}
-		}
-
-		// 6. BUNGKUS PAYLOAD DATA TABEL INDUK quotations
+		// 8. PACKING BUNDLE DATA UNTUK MASTER TABLE QUOTATIONS
 		$parentData = [
-			'branch_id'               => $branchId,
-			'client_id'               => $clientId,
-			'placing_slip_id'         => (int) $placingSlipId,
-			'quotation_no'            => $quotationNo,
-			'type_of_cover'           => $this->input->post('type_of_cover', true),
-			'insured_name_qq'         => $this->input->post('insured_name_qq', true) ?: null,
-			'period_start'            => $this->input->post('period_start', true),
-			'period_end'              => $this->input->post('period_end', true),
-			'payment_method'          => $paymentMethod, // Menyimpan string tipe: 'tempo' atau 'installment'
-			'validity_days'           => (int) $this->input->post('validity_days', true) ?: 14,
-			'payment_method_days'     => (int) $this->input->post('payment_method_days', true) ?: 30,
-			'insurer_name'            => $this->input->post('insurer_name', true),
-			'insurer_share_percentage' => (float) $this->input->post('insurer_share_percentage', true) ?: 100.00,
-			'total_sum_insured'       => $totalSumInsured,
-			'total_premium_gross'     => $totalPremiumGross,
-			'discount_percentage'     => $discountPercentage,
-			'discount_nominal'        => $discountNominal,
-			'policy_cost'             => $policyCost,
-			'stamp_duty'              => $stampDuty,
-			'total_amount'            => $totalAmount,
-			'status'                  => 'quoted',
-			'created_by'              => $this->authUser['id']
+			'branch_id'                  => $this->authUser['branch_id'],
+			'client_id'                  => (int) $this->input->post('client_id', true),
+			'placing_slip_id'            => $placingSlipId,
+			'quotation_no'                => $quotationNo,
+			'type_of_cover'               => $placing['type_of_cover'],
+			'insured_name_qq'             => $placing['insured_name_qq'],
+			'period_start'                => $this->input->post('period_start', true),
+			'period_end'                  => $this->input->post('period_end', true),
+			'payment_method'              => $paymentMethod,
+			'validity_days'               => (int) $this->input->post('validity_days', true),
+			'payment_method_days'         => (int) $this->input->post('payment_method_days', true),
+			'insurer_name'                => $finalInsurerName,
+			'insurer_share_percentage'    => 100.0000,
+			'total_sum_insured'           => $totalSumInsured,
+			'total_premium_gross'         => $totalPremiumGross,
+			'discount_mode'               => $discountMode,
+			'discount_percentage'         => $discountPct,
+			'discount_nominal'            => $discountNominal,
+			'is_discount_cuts_brokerage'  => $isCutsBrokerage,
+			'brokerage_fee_percentage'    => $brokerageFeePct,
+			'brokerage_fee_amount'        => $brokerageNetAmount,
+			'policy_cost'                 => $policyCost,
+			'stamp_duty'                  => $stampDuty,
+			'others_cost'                 => 0.00,
+			'total_amount'                => $totalAmount,
+			'status'                      => 'quoted',
+			'created_by'                  => $this->authUser['id']
 		];
 
-		// 7. LEMPAR EKSEKUSI KE TRANSACTION MODEL (Overload parameter model jika mendukung)
-		// Catatan: Pastikan di Quotation_model fungsi insertTransaction-mu dimodifikasi 
-		// untuk menerima array ketiga ($preparedInstallments) dan melakukan insert loop ke tabel quotation_installments jika data terisi.
-		if ($this->quote_m->insertTransaction($parentData, $preparedItems, $preparedInstallments)) {
+		// 9. BUNGKUS PAYLOAD ANGGOTA CICILAN (JIKA MODE INSTALLMENT)
+		$preparedInstallments = [];
+		if ($paymentMethod === 'installment') {
+			$installmentsInput = $this->input->post('installments');
+			if (!empty($installmentsInput)) {
+				foreach ($installmentsInput as $term) {
+					$pct = (float) $term['percentage'];
+					$preparedInstallments[] = [
+						'term_number' => count($preparedInstallments) + 1,
+						'percentage'  => $pct,
+						'due_date'    => $term['due_date'],
+						'amount'      => ($totalAmount * $pct) / 100
+					];
+				}
+			}
+		}
 
-			$this->load->model('Placing_model', 'placing_m');
-			$this->placing_m->updateStatus($placingSlipId, 'quoted');
+		// 10. EKSEKUSI DATA TRANSACTION LOCKING ATOMIC MATRIX
+		$this->db->trans_start();
 
-			$this->audit('quotation', 'create', $this->db->insert_id(), [], $parentData, 'Menerbitkan lembar penawaran dengan skema ' . strtoupper($paymentMethod) . ' nomor: ' . $quotationNo);
-			$this->session->set_flashdata('success', 'Quotation resmi bernomor <strong>' . $quotationNo . '</strong> berhasil diterbitkan.');
-			redirect('asuransi/quotation');
+		// Simpan master quotation
+		$this->db->insert('quotations', $parentData);
+		$quotationId = $this->db->insert_id();
+
+		// Simpan sub-item aset asuransi
+		foreach ($preparedItems as &$item) {
+			$item['quotation_id'] = $quotationId;
+		}
+		if (!empty($preparedItems)) {
+			$this->db->insert_batch('quotation_items', $preparedItems);
+		}
+
+		// Simpan draf pecahan cicilan
+		if (!empty($preparedInstallments)) {
+			foreach ($preparedInstallments as &$inst) {
+				$inst['quotation_id'] = $quotationId;
+			}
+			$this->db->insert_batch('quotation_installments', $preparedInstallments);
+		}
+
+		// Simpan pembagian persentase sindikasi asuransi rekanan
+		if (!empty($preparedSindikasiData)) {
+			foreach ($preparedSindikasiData as &$sind) {
+				$sind['quotation_id'] = $quotationId;
+			}
+			$this->db->insert_batch('quotation_insurers', $preparedSindikasiData);
+		}
+
+		// Kunci status Placing Slip hulu menjadi 'quoted' biar aman dari manipulasi ganda
+		$this->placing_m->updateStatus($placingSlipId, 'quoted');
+
+		$this->db->trans_complete();
+
+		// 11. RESPONSE DAN REDIRECT HANDLING
+		if ($this->db->trans_status() === FALSE) {
+			$this->session->set_flashdata('error', 'Terjadi kesalahan sistem internal saat memproses penyimpanan data Quotation.');
+			redirect($_SERVER['HTTP_REFERER']);
 		} else {
-			$this->session->set_flashdata('error', 'Terjadi kegagalan sistem saat mengunci data transaksi.');
-			redirect('asuransi/quotation/convert_from_placing/' . $placingSlipId);
+			$this->audit('quotation', 'create', $quotationId, [], $parentData, 'Berhasil menerbitkan berkas dokumen penawaran resmi nomor: ' . $quotationNo);
+			$this->session->set_flashdata('success', "Sukses! Dokumen Quotation nomor {$quotationNo} berhasil diterbitkan.");
+			redirect('asuransi/quotation');
 		}
 	}
 
@@ -235,16 +340,33 @@ class Quotation  extends BaseController
 		if (!$quotation) {
 			$this->session->set_flashdata('error', 'Data slip tidak ditemukan.');
 			redirect('asuransi/quotation');
+			exit;
 		}
 
 		$userBranchId = $this->authUser['branch_id'] ?? null;
 
-		// Isolasi Akses Cabang Aman
+		// Isolasi Akses Cabang Aman (Branch Isolation Guard)
 		if ($userBranchId !== null && $userBranchId != $quotation['branch_id']) {
 			$this->accessDenied();
+			exit;
 		}
 
-		$data['quote']     = $quotation;
+		// 1. SAKTI FIX: Ambil data sub-item aset asuransi milik quotation terkait
+		$data['items'] = $this->db->get_where('quotation_items', ['quotation_id' => $id])->result_array();
+
+		// 2. SAKTI FIX: Ambil data draf pecahan termin cicilan jika ada
+		$data['installments'] = $this->db->get_where('quotation_installments', ['quotation_id' => $id])->result_array();
+
+		// 3. SAKTI FIX SINDICATION TRAIL: Ambil data pecahan sindikasi penanggung jika terdaftar
+		$data['sindikasi_insurers'] = $this->db->get_where('quotation_insurers', ['quotation_id' => $id])->result_array();
+
+		// 4. ANTI EROR BACKEND LOCK: Inject creator_username secara aman jika query getById tidak me-join nama pembuat
+		if (!isset($quotation['creator_username'])) {
+			$creator = $this->db->select('username')->get_where('users', ['id' => $quotation['created_by']])->row_array();
+			$quotation['creator_username'] = $creator ? $creator['username'] : 'System Administrator';
+		}
+
+		$data['quote'] = $quotation;
 		$data['title'] = 'Detail Penawaran: ' . $quotation['quotation_no'];
 
 		$this->loadView('pages/asuransi/quotation/view', $data);
@@ -308,6 +430,11 @@ class Quotation  extends BaseController
 		$data['items']     = $mappedItems;
 		$data['title'] = 'Konversi Berkas ke Quotation Slip';
 
+		// echo '<pre>';
+		// print_r($data);
+		// echo '</pre>';
+		// exit;
+
 		$this->loadView('pages/asuransi/quotation/create_from_placing', $data);
 	}
 
@@ -332,26 +459,33 @@ class Quotation  extends BaseController
 		$userBranchId = $this->authUser['branch_id'] ?? null;
 		if ($userBranchId !== null && $userBranchId != $quotation['branch_id']) {
 			$this->accessDenied();
+			return;
 		}
 
 		// 3. Pengolahan Komponen Gambar Logo ke Base64 (Aman untuk Dompdf)
 		$logoPath = FCPATH . 'assets/logo/logo-smesco-hera-2-small.png';
 		$logoBase64 = (file_exists($logoPath)) ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath)) : '';
 
-		// 4. Susun Payload Data untuk Sisi View Template Cetak
+		// 4. SAKTI FIX BUNDLE: Tarik data sub-item dan sindikasi untuk pasokan cetak PDF
+		$items = $this->db->get_where('quotation_items', ['quotation_id' => $id])->result_array();
+		$sindikasiInsurers = $this->db->get_where('quotation_insurers', ['quotation_id' => $id])->result_array();
+
+		// 5. Susun Payload Data untuk Sisi View Template Cetak
 		$data = [
-			'quote'       => $quotation,
-			'logo_base64' => $logoBase64
+			'quote'              => $quotation,
+			'items'              => $items,
+			'sindikasi_insurers' => $sindikasiInsurers,
+			'logo_base64'        => $logoBase64
 		];
 
-		// 5. Muat Library Wrapper Pdfgenerator
+		// 6. Muat Library Wrapper Pdfgenerator
 		require_once APPPATH . 'libraries/Pdfgenerator.php';
 		$pdf = new Pdfgenerator();
 
-		// 6. Render Output HTML Terisolasi
+		// 7. Render Output HTML Terisolasi
 		$html = $this->load->view('pages/asuransi/quotation/print_pdf', $data, true);
 
-		// 7. Tembak Generator Eksekusi Dompdf (Kertas A4 Portrait)
+		// 8. Tembak Generator Eksekusi Dompdf (Kertas A4 Portrait)
 		$filename = 'Quotation-Slip-' . str_replace('/', '-', $quotation['quotation_no']);
 		$pdf->generate($html, $filename, 'A4', 'portrait');
 	}
