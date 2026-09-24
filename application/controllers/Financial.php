@@ -1980,6 +1980,8 @@ class Financial extends CI_Controller
 		$coa_debit = $this->input->post('coa_debit');
 		$coa_kredit = $this->input->post('coa_kredit');
 
+		$opsi_penjurnalan = $this->input->post('opsi_penjurnalan');
+
 
 		$pph = isset($opsi_pph) ? '0.02' : 0;
 
@@ -2045,6 +2047,7 @@ class Financial extends CI_Controller
 			'id_company' => $this->session->userdata('user_perusahaan_id'),
 			'no_po'  => $this->input->post('no_po') ?: null,
 			'tgl_po' => $this->input->post('tgl_po') ?: null,
+			'opsi_penjurnalan' => $opsi_penjurnalan
 		];
 
 		$this->cb->trans_begin();
@@ -2092,8 +2095,10 @@ class Financial extends CI_Controller
 					redirect("financial/invoice");
 				}
 
-				// Pastikan fungsi posting tidak mengganggu transaksi
-				$this->posting($coa_debit, $coa_kredit, $keterangan, $total_denganpph, $tgl_invoice, $id_invoice);
+				if ($opsi_penjurnalan == '1') {
+					// Pastikan fungsi posting tidak mengganggu transaksi
+					$this->posting($coa_debit, $coa_kredit, $keterangan, $total_denganpph, $tgl_invoice, $id_invoice);
+				}
 
 				$this->cb->trans_commit();
 				$this->session->set_flashdata('message_name', 'The invoice has been successfully created. ' . $no_inv);
@@ -2175,6 +2180,9 @@ class Financial extends CI_Controller
 
 		$pph = ($opsi_pph == 1) ? '0.02' : 0;
 
+		$opsi_penjurnalan = $this->input->post('opsi_penjurnalan');
+
+
 
 		$tgl_invoice = $this->input->post('tgl_invoice');
 
@@ -2214,13 +2222,13 @@ class Financial extends CI_Controller
 
 		$inv = $this->M_invoice->showById($id);
 
-		$keterangan_lama = "Jurnal balik edit invoice " . $inv['no_invoice'];
+		if ($inv['opsi_penjurnalan'] == '1') {
+			$keterangan_lama = "Jurnal balik edit invoice " . $inv['no_invoice'];
+			$coa_kredit_lama = $inv['coa_kredit'];
+			$coa_debit_lama  = $inv['coa_debit'];
 
-		// Jurnal balik sebelum update invoice
-		$coa_kredit_lama = $inv['coa_kredit'];
-		$coa_debit_lama = $inv['coa_debit'];
-
-		$this->posting($coa_kredit_lama, $coa_debit_lama, $keterangan_lama, $inv['total_denganpph'], $inv['tanggal_invoice'], $inv['Id']);
+			$this->posting($coa_kredit_lama, $coa_debit_lama, $keterangan_lama, $inv['total_denganpph'], $inv['tanggal_invoice'], $inv['Id']);
+		}
 
 		if (!$this->M_invoice->update_invoice($id, $invoice_data)) {
 			$this->cb->trans_rollback();
@@ -2277,14 +2285,9 @@ class Financial extends CI_Controller
 		//     redirect("financial/invoice");
 		// }
 
-		$this->posting(
-			$coa_debit,
-			$coa_kredit,
-			$keterangan,
-			$total_denganpph,
-			$tgl_invoice,
-			$id
-		);
+		if ($opsi_penjurnalan == '1') {
+			$this->posting($coa_debit, $coa_kredit, $keterangan, $total_denganpph, $tgl_invoice, $id);
+		}
 
 		// Commit transaksi
 		if ($this->cb->trans_status() === FALSE) {
@@ -2559,75 +2562,90 @@ class Financial extends CI_Controller
 
 	public function paid()
 	{
-		// print_r($_POST);
-		// exit;
 		$id = $this->uri->segment(3);
 
 		$inv = $this->M_invoice->showById($id);
-		$coa_debit = $this->input->post('coa_debit');
-		$coa_kredit = $this->input->post('coa_kredit');
+		if (!$inv) {
+			$this->session->set_flashdata('message_name', 'Invoice tidak ditemukan.');
+			redirect("financial/invoice");
+		}
+
+		$coa_debit     = $this->input->post('coa_debit');  // CoA Kas / Bank
+		$coa_kredit    = $this->input->post('coa_kredit'); // CoA Pendapatan
 		$nominal_bayar = $this->convertToNumber(($this->input->post('nominal_bayar')));
-		$keterangan = $this->input->post('keterangan');
-		$status_bayar = $this->input->post('status_bayar');
+		$keterangan    = trim($this->input->post('keterangan'));
+		$status_bayar  = $this->input->post('status_bayar');
 		$tanggal_bayar = $this->input->post('tanggal_bayar');
 
-		$nominal_j2 = $inv['subtotal'] - $inv['besaran_pph'];
-		// if ($inv['besaran_ppn'] !== '0.00') {
-		//     echo 'true';
-		// } else {
-		//     echo 'false';
-		// }
-		// exit;
-		// kalau tidak 
+		$this->cb->trans_begin();
 
-		// J1: PAD berkurang sebesar nominal pendapatan, Pendapatan bertambah sebesar nominal pendapatan
-		if ($nominal_bayar == $inv['nominal_pendapatan']) {
-			$j1_coa_debit = $inv['coa_kredit'];
-			$j1_coa_kredit = $coa_kredit;
-			$this->posting($j1_coa_debit, $j1_coa_kredit, $keterangan, $inv['nominal_pendapatan'], $tanggal_bayar);
-		} else {
-			$j1_coa_debit = $inv['coa_kredit'];
-			$j1_coa_kredit = $coa_kredit;
-			$this->posting($j1_coa_debit, $j1_coa_kredit, $keterangan, $nominal_bayar, $tanggal_bayar);
+		// 📌 CABANG 1: INVOICE TANPA PENJURNALAN AWAL (CASH BASIS / opsi_penjurnalan == '0')
+		if ($inv['opsi_penjurnalan'] == '0') {
+			// J1: Kas/Bank bertambah (D), Pendapatan bertambah (K)
+			$nominal_pendapatan_diakui = ($nominal_bayar == $inv['nominal_pendapatan'])
+				? $inv['nominal_pendapatan']
+				: $nominal_bayar;
+
+			$this->posting($coa_debit, $inv['coa_kredit'], $keterangan, $nominal_pendapatan_diakui, $tanggal_bayar, $inv['Id']);
+
+			// J2: Jika ada PPN, akui Kas/Bank (D) vs PPN Keluaran 20301 (K)
+			if ($inv['besaran_ppn'] !== '0.00' && $inv['besaran_ppn'] > 0) {
+				$this->posting($coa_debit, "20301", $keterangan, $inv['besaran_ppn'], $tanggal_bayar, $inv['Id']);
+			}
+
+			// J3: Jika ada PPh 23, akui Kas/Bank (D) vs Utang PPh 23 20304 (K)
+			if ($inv['opsi_pph23'] == '1' && $inv['besaran_pph'] > 0) {
+				$this->posting($coa_debit, "20304", $keterangan, $inv['besaran_pph'], $tanggal_bayar, $inv['Id']);
+			}
+		}
+		// 📌 CABANG 2: INVOICE DENGAN PENJURNALAN AWAL (ACCRUAL BASIS / opsi_penjurnalan == '1')
+		else {
+			// Logika Eksisting BDS (Pelunasan Piutang)
+			if ($nominal_bayar == $inv['nominal_pendapatan']) {
+				$j1_coa_debit  = $inv['coa_kredit'];
+				$j1_coa_kredit = $coa_kredit;
+				$this->posting($j1_coa_debit, $j1_coa_kredit, $keterangan, $inv['nominal_pendapatan'], $tanggal_bayar, $inv['Id']);
+			} else {
+				$j1_coa_debit  = $inv['coa_kredit'];
+				$j1_coa_kredit = $coa_kredit;
+				$this->posting($j1_coa_debit, $j1_coa_kredit, $keterangan, $nominal_bayar, $tanggal_bayar, $inv['Id']);
+			}
+
+			// Pelunasan Kas/Bank ke Piutang
+			$this->posting($coa_debit, $inv['coa_debit'], $keterangan, $nominal_bayar, $tanggal_bayar, $inv['Id']);
+
+			// PPN Keluaran
+			if ($inv['besaran_ppn'] !== '0.00' && $inv['besaran_ppn'] > 0) {
+				$this->posting($inv['coa_debit'], "20301", $keterangan, $inv['besaran_ppn'], $tanggal_bayar, $inv['Id']);
+				$this->posting($inv['coa_kredit'], $inv['coa_debit'], $keterangan, $inv['besaran_ppn'], $tanggal_bayar, $inv['Id']);
+			}
+
+			// PPh 23
+			if ($inv['opsi_pph23'] == '1' && $inv['besaran_pph'] > 0) {
+				$this->posting($coa_debit, "20304", $keterangan, $inv['besaran_pph'], $tanggal_bayar, $inv['Id']);
+			}
 		}
 
-
-		// J3: Kas/Bank bertambah sebesar nominal bayar, piutang usaha keluaran berkurang sebesar nominal bayar
-		$j1_coa_debit = $coa_debit;
-		$j1_coa_kredit = $inv['coa_debit'];
-		$this->posting($j1_coa_debit, $j1_coa_kredit, $keterangan, $nominal_bayar, $tanggal_bayar);
-
-		// J2: Kas/Bank bertambah sebesar ppn, ppn keluaran bertambah sebesar ppn keluaran
-		if ($inv['besaran_ppn'] !== '0.00') {
-			$j1_coa_debit = $inv['coa_debit'];
-			$j1_coa_kredit = "20301";
-			$this->posting($j1_coa_debit, $j1_coa_kredit, $keterangan, $inv['besaran_ppn'], $tanggal_bayar);
-
-			$j2_coa_debit = $inv['coa_kredit'];
-			$j2_coa_kredit = $inv['coa_debit'];
-			$this->posting($j2_coa_debit, $j2_coa_kredit, $keterangan, $inv['besaran_ppn'], $tanggal_bayar);
-		}
-
-		if ($inv['opsi_pph23'] == '1') {
-			// J4: Kas/Bank bertambah sebesar pph, utang pph 23 bertambah sebesar pph
-			$j1_coa_debit = $coa_debit;
-			$j1_coa_kredit = "20304";
-			$this->posting($j1_coa_debit, $j1_coa_kredit, $keterangan, $inv['besaran_pph'], $tanggal_bayar);
-		}
-
+		// Record Riwayat Log & Update Status Pembayaran
 		$this->log_pembayaran("invoice", $inv['Id'], $nominal_bayar, $keterangan);
 
 		$data_invoice = [
 			'status_pendapatan' => ($status_bayar == 1) ? '2' : '1',
-			'status_bayar' => ($status_bayar == 1) ? '1' : '0',
-			'total_termin' => $inv['total_termin'] + $nominal_bayar,
-			'tanggal_bayar' => $this->input->post('tanggal_bayar'),
+			'status_bayar'      => ($status_bayar == 1) ? '1' : '0',
+			'total_termin'      => $inv['total_termin'] + $nominal_bayar,
+			'tanggal_bayar'     => $tanggal_bayar,
 		];
 
 		$this->M_invoice->update_invoice($inv['Id'], $data_invoice);
 
-		$this->session->set_flashdata('message_name', 'The invoice has been successfully updated. ' . $inv['no_invoice']);
-		// After that you need to used redirect function instead of load view such as 
+		if ($this->cb->trans_status() === FALSE) {
+			$this->cb->trans_rollback();
+			$this->session->set_flashdata('message_name', 'Gagal memproses pembayaran.');
+		} else {
+			$this->cb->trans_commit();
+			$this->session->set_flashdata('message_name', 'Pembayaran invoice berhasil diproses: ' . $inv['no_invoice']);
+		}
+
 		redirect("financial/invoice");
 	}
 
@@ -2636,28 +2654,25 @@ class Financial extends CI_Controller
 		$no_inv = $this->uri->segment(3);
 
 		$inv = $this->M_invoice->show($no_inv);
-		$coa_persediaan = $inv['coa_persediaan'];
-		$jenis = $inv['jenis_invoice'];
 		$keterangan = $this->input->post('keterangan');
-		$total_biaya = $inv['total_biaya'];
 		$nominal_pendapatan = $inv['nominal_pendapatan'];
 		$tgl_void = date('Y-m-d');
 
 		$data_void = [
-			'status_void' => '1',
-			'alasan_void' => $keterangan,
+			'status_void'  => '1',
+			'alasan_void'  => $keterangan,
 			'tanggal_void' => $tgl_void
 		];
 
 		if ($inv) {
-			// update 24 Juni 2024 jam 17:07
-
-			$this->posting($inv['coa_kredit'], $inv['coa_debit'], $keterangan, $nominal_pendapatan, $tgl_void);
+			// 📌 HANYA POSTING JURNAL BALIK JIKA INVOICE DULU PERNAH MEMPOSTING JURNAL (opsi_penjurnalan == '1')
+			if ($inv['opsi_penjurnalan'] == '1') {
+				$this->posting($inv['coa_kredit'], $inv['coa_debit'], $keterangan, $nominal_pendapatan, $tgl_void, $inv['Id']);
+			}
 
 			$this->M_invoice->update_invoice($inv['Id'], $data_void);
 
-			$this->session->set_flashdata('message_name', 'The invoice has been successfully void. ' . $no_inv);
-			// After that you need to used redirect function instead of load view such as 
+			$this->session->set_flashdata('message_name', 'Invoice berhasil di-void: ' . $no_inv);
 			redirect("financial/invoice");
 		}
 	}

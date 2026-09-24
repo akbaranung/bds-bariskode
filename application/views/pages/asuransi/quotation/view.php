@@ -1,3 +1,8 @@
+<!-- asuransi/quotation/view.php -->
+<?php
+$curr     = htmlspecialchars($quote['currency'] ?? 'IDR');
+$userRole = $this->authUser['role_name'] ?? '';
+?>
 <div class="page-header d-print-none">
 	<div class="container-fluid">
 		<div class="row g-2 align-items-center">
@@ -11,11 +16,14 @@
 						<?= tabler_icon('square-x') ?> Batalkan Penawaran
 					</button>
 				<?php endif; ?>
-				<?php if ($quote['status'] === 'quoted' && in_array($userRole, ['superadmin', 'marketing', 'underwriter'])): ?>
-					<a href="<?= base_url('asuransi/quotation/confirm/' . $quote['id']) ?>" class="btn btn-outline-success me-2" onclick=\"return confirm('Apakah Anda yakin nasabah sudah menyetujui (Deal) tarif premi pada quotation ini?');\">
+				<?php if ($quote['status'] === 'quoted'): ?>
+					<button type="button" class="btn btn-outline-success me-2 font-weight-bold" data-toggle="modal" data-target="#modal-confirm-deal">
 						<?= tabler_icon('check') ?> Konfirmasi Deal Klien
-					</a>
+					</button>
 				<?php endif; ?>
+				<a href="<?= base_url('asuransi/quotation/print_word/' . $quote['id']) ?>" class="btn btn-outline-secondary me-2">
+					<?= tabler_icon('file-word') ?> Export Word
+				</a>
 				<a href="<?= base_url('asuransi/quotation/print_pdf/' . $quote['id']) ?>" class="btn btn-outline-primary" target="_blank">
 					<?= tabler_icon('printer') ?> Cetak Dokumen PDF
 				</a>
@@ -46,8 +54,9 @@
 		<div class="row row-cards">
 			<div class="col-lg-8">
 				<div class="card mb-3 shadow-sm">
-					<div class="card-header bg-light py-2">
+					<div class="card-header bg-light py-2 justify-content-between d-flex align-items-center">
 						<h3 class="card-title font-weight-bold m-0" style="font-size: 14px;">Detail Informasi Nota Penawaran</h3>
+						<span class="badge bg-blue text-white font-weight-bold">Currency: <?= $curr ?></span>
 					</div>
 					<div class="card-body">
 						<div class="row">
@@ -66,6 +75,9 @@
 									<div class="mb-3">
 										<label class="form-label text-muted small mb-0">Atas Nama Kepentingan (QQ)</label>
 										<div class="font-weight-bold text-muted font-italic">QQ. <?= htmlspecialchars($quote['insured_name_qq']) ?></div>
+										<?php if (!empty($quote['insured_address_qq'])): ?>
+											<div class="small text-muted font-monospace">Alamat QQ: <?= nl2br(htmlspecialchars($quote['insured_address_qq'])) ?></div>
+										<?php endif; ?>
 									</div>
 								<?php endif; ?>
 							</div>
@@ -73,6 +85,9 @@
 								<div class="mb-3">
 									<label class="form-label text-muted small mb-0">Jenis Penutupan (Type of Cover)</label>
 									<div class="font-weight-bold text-dark"><?= htmlspecialchars($quote['type_of_cover']) ?></div>
+									<?php if (!empty($quote['extended_type_of_cover'])): ?>
+										<div class="small text-info font-weight-bold">Perluasan: <?= htmlspecialchars($quote['extended_type_of_cover']) ?></div>
+									<?php endif; ?>
 								</div>
 								<div class="mb-3">
 									<label class="form-label text-muted small mb-0">Periode Pertanggungan</label>
@@ -99,7 +114,7 @@
 					<div class="card shadow mb-4 border-primary">
 						<div class="card-header bg-light d-flex justify-content-between align-items-center py-2 border-primary">
 							<strong class="card-title text-primary m-0" style="font-size: 13px;">
-								Structure Konsorsium / Sindikasi Asuransi Penanggung
+								Struktur Konsorsium / Sindikasi Asuransi Penanggung
 							</strong>
 							<span class="badge badge-pill badge-primary font-weight-bold font-monospace px-2">CO-INSURANCE MATRIX</span>
 						</div>
@@ -128,16 +143,16 @@
 												</td>
 												<td class="text-center align-middle">
 													<?php if (strtolower($ins['type']) === 'lead'): ?>
-														<span class="badge badge-pill badge-success font-weight-bold text-white px-2">LEAD INSURER</span>
+														<span class="badge badge-pill badge-success font-weight-bold text-white px-2">LEAD</span>
 													<?php else: ?>
-														<span class="badge badge-pill badge-pink px-2">MEMBER INSURER</span>
+														<span class="badge badge-pill badge-pink px-2">MEMBER</span>
 													<?php endif; ?>
 												</td>
 												<td class="text-right font-monospace font-weight-bold text-primary align-middle">
 													<?= number_format($ins['share_percentage'], 2, ',', '.') ?> %
 												</td>
 												<td class="text-right font-monospace font-weight-bold text-dark align-middle">
-													IDR <?= number_format($ins['premium_share_amount'], 2, ',', '.') ?>
+													<?= $curr ?> <?= number_format($ins['premium_share_amount'], 2, ',', '.') ?>
 												</td>
 											</tr>
 										<?php endforeach; ?>
@@ -146,7 +161,7 @@
 										<tr class="bg-light font-weight-bold text-dark" style="font-size: 12px;">
 											<td colspan="2" class="text-right">TOTAL AKUMULASI KONSORSIUM:</td>
 											<td class="text-right font-monospace text-primary"><?= number_format($totalSharePct, 2, ',', '.') ?>%</td>
-											<td class="text-right font-monospace text-primary">IDR <?= number_format($totalShareAmt, 2, ',', '.') ?></td>
+											<td class="text-right font-monospace text-primary"><?= $curr ?> <?= number_format($totalShareAmt, 2, ',', '.') ?></td>
 										</tr>
 									</tfoot>
 								</table>
@@ -165,9 +180,9 @@
 								<tr>
 									<th>Kode Okupasi</th>
 									<th>Lokasi Risiko / Kepentingan Pertanggungan</th>
-									<th class="text-right">Sum Insured (IDR)</th>
+									<th class="text-right">Sum Insured (<?= $curr ?>)</th>
 									<th class="text-center">Rate (%)</th>
-									<th class="text-right">Premium Gross (IDR)</th>
+									<th class="text-right">Premium Gross (<?= $curr ?>)</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -197,7 +212,7 @@
 				<?php if ($quote['payment_method'] === 'installment' && !empty($installments)): ?>
 					<div class="card mb-3 shadow-sm">
 						<div class="card-header bg-light py-2">
-							<h3 class="card-title font-weight-bold m-0" style="font-size: 14px;">Jadwal Pembagian Invoice Termin (Installment Breakdown)</h3>
+							<h3 class="card-title font-weight-bold m-0" style="font-size: 14px;">Installment Breakdown</h3>
 						</div>
 						<div class="table-responsive">
 							<table class="table card-table table-bordered table-vcenter" style="font-size: 12px;">
@@ -205,7 +220,7 @@
 									<tr>
 										<th width="70" class="text-center">Termin</th>
 										<th width="120" class="text-center">Alokasi Bobot (%)</th>
-										<th class="text-right">Nominal Tagihan Termin (IDR)</th>
+										<th class="text-right">Nominal Tagihan Termin (<?= $curr ?>)</th>
 										<th width="180" class="text-center">Tanggal Jatuh Tempo</th>
 										<th width="120" class="text-center">Status Tagih</th>
 									</tr>
@@ -223,7 +238,7 @@
 												<?php if ($inst['is_invoiced'] == 1): ?>
 													<span class="badge badge-pill badge-primary px-2 font-weight-bold">INVOICED</span>
 												<?php else: ?>
-													<span class="badge badge-pill badge-secondary text-muted px-2">WAITING</span>
+													<span class="badge badge-pill badge-secondary text-white px-2">WAITING</span>
 												<?php endif; ?>
 											</td>
 										</tr>
@@ -238,36 +253,50 @@
 			<div class="col-lg-4">
 				<div class="card mb-3 shadow-sm border-dark">
 					<div class="card-header bg-dark text-white py-2">
-						<h3 class="card-title font-weight-bold text-white m-0" style="font-size: 14px;">Kalkulasi Finansial Akhir</h3>
+						<h3 class="card-title font-weight-bold text-white m-0" style="font-size: 14px;">Kalkulasi Finansial Akhir (<?= $curr ?>)</h3>
 					</div>
 					<div class="card-body p-0">
+						<!-- Pada tabel Kalkulasi Finansial Akhir di view.php -->
 						<table class="table table-transparent table-sm font-monospace small mb-0 text-dark">
 							<tbody>
 								<tr>
-									<td class="text-muted p-2 pl-3">TOTAL SUM INSURED:</td>
-									<td class="text-right font-weight-bold p-2 pr-3">IDR <?= number_format($quote['total_sum_insured'], 2, ',', '.') ?></td>
+									<td class="text-muted p-2 pl-3">TOTAL SUM INSURED</td>
+									<td class="text-right font-weight-bold p-2 pr-3"><?= $curr ?> <?= number_format($quote['total_sum_insured'], 2, ',', '.') ?></td>
 								</tr>
 								<tr>
-									<td class="text-muted p-2 pl-3">TOTAL PREMIUM GROSS:</td>
-									<td class="text-right font-weight-bold p-2 pr-3">IDR <?= number_format($quote['total_premium_gross'], 2, ',', '.') ?></td>
+									<td class="text-muted p-2 pl-3">TOTAL PREMIUM GROSS</td>
+									<td class="text-right font-weight-bold p-2 pr-3"><?= $curr ?> <?= number_format($quote['total_premium_gross'], 2, ',', '.') ?></td>
+								</tr>
+								<tr>
+									<td class="text-muted p-2 pl-3">BROKERAGE FEE <strong><?= number_format($quote['brokerage_fee_percentage'], 2) ?>%</strong></td>
+									<td class="text-right font-weight-bold p-2 pr-3"><?= $curr ?> <?= number_format($quote['brokerage_fee_amount'], 2, ',', '.') ?></td>
 								</tr>
 								<?php if ($quote['discount_nominal'] > 0): ?>
 									<tr>
-										<td class="text-danger font-weight-bold p-2 pl-3">DISCOUNT KLIEN (<?= number_format($quote['discount_percentage'], 2) ?>%):</td>
-										<td class="text-right font-weight-bold text-danger p-2 pr-3">- IDR <?= number_format($quote['discount_nominal'], 2, ',', '.') ?></td>
+										<td class="text-danger font-weight-bold p-2 pl-3">DISCOUNT KLIEN (<?= number_format($quote['discount_percentage'], 2) ?>%)</td>
+										<td class="text-right font-weight-bold text-danger p-2 pr-3">- <?= $curr ?> <?= number_format($quote['discount_nominal'], 2, ',', '.') ?></td>
 									</tr>
 								<?php endif; ?>
 								<tr>
-									<td class="text-muted p-2 pl-3">BIAYA POLIS (POLICY COST):</td>
-									<td class="text-right p-2 pr-3">IDR <?= number_format($quote['policy_cost'], 2, ',', '.') ?></td>
+									<td class="text-muted p-2 pl-3">BIAYA POLIS (POLICY COST)</td>
+									<td class="text-right p-2 pr-3"><?= $curr ?> <?= number_format($quote['policy_cost'], 2, ',', '.') ?></td>
 								</tr>
-								<div class="mb-3">
-									<td class="text-muted p-2 pl-3">METERAI (STAMP DUTY):</td>
-									<td class="text-right p-2 pr-3">IDR <?= number_format($quote['stamp_duty'], 2, ',', '.') ?></td>
-								</div>
+								<tr>
+									<td class="text-muted p-2 pl-3">METERAI (STAMP DUTY)</td>
+									<td class="text-right p-2 pr-3"><?= $curr ?> <?= number_format($quote['stamp_duty'], 2, ',', '.') ?></td>
+								</tr>
+
+								<!-- 📌 BARU: TAMPILKAN EXTRA PREMI JIKA ADA -->
+								<?php if (!empty($quote['others_cost']) && $quote['others_cost'] > 0): ?>
+									<tr class="table-warning">
+										<td class="text-dark font-weight-bold p-2 pl-3">EXTRA PREMI / BIAYA TAMBAHAN</td>
+										<td class="text-right font-weight-bold text-dark p-2 pr-3"><?= $curr ?> <?= number_format($quote['others_cost'], 2, ',', '.') ?></td>
+									</tr>
+								<?php endif; ?>
+
 								<tr class="bg-light font-weight-bold h3 border-top" style="font-size: 14px;">
-									<td class="p-2 pl-3 text-purple text-uppercase">GRAND TOTAL BILL:</td>
-									<td class="text-right text-purple font-weight-bold p-2 pr-3">IDR <?= number_format($quote['total_amount'], 2, ',', '.') ?></td>
+									<td class="p-2 pl-3 text-purple text-uppercase">GRAND TOTAL BILL</td>
+									<td class="text-right text-purple font-weight-bold p-2 pr-3"><?= $curr ?> <?= number_format($quote['total_amount'], 2, ',', '.') ?></td>
 								</tr>
 							</tbody>
 						</table>
@@ -284,6 +313,7 @@
 									'draft'     => ['badge' => 'secondary', 'text' => 'DRAF AWAL'],
 									'quoted'    => ['badge' => 'primary', 'text' => 'OFFERED (PENAWARAN)'],
 									'confirmed' => ['badge' => 'success', 'text' => 'DEAL (DISETUJUI KLIEN)'],
+									'revised'   => ['badge' => 'info', 'text' => 'REVISED (REVISI)'],
 									'cancelled' => ['badge' => 'danger', 'text' => 'VOID / DIBATALKAN']
 								];
 								$st = $statusMap[$quote['status']] ?? ['badge' => 'secondary', 'text' => strtoupper($quote['status'])];
@@ -293,7 +323,7 @@
 						</div>
 						<div class="border-top pt-2 mt-2">
 							<span class="text-muted small d-block">Diterbitkan Oleh:</span>
-							<span class="font-weight-bold text-dark"><i class="ti ti-user mr-1"></i> <?= htmlspecialchars($quote['creator_username']) ?></span>
+							<span class="font-weight-bold text-dark"><i class="ti ti-user mr-1"></i> <?= htmlspecialchars($quote['creator_username'] ?? 'System') ?></span>
 							<span class="text-muted small d-block font-monospace"><?= date('d M Y H:i', strtotime($quote['created_at'])) ?></span>
 						</div>
 					</div>
@@ -312,15 +342,20 @@
 					<span aria-hidden="true">×</span>
 				</button>
 			</div>
-			<form action="<?= base_url('asuransi/quotation/cancel/' . $quote['id']) ?>" method="POST">
+			<!-- 📌 ACTION URL DISESUAIKAN DENGAN ROUTE CONTROLLER cancel_process -->
+			<form action="<?= base_url('asuransi/quotation/cancel_process/' . $quote['id']) ?>" method="POST">
 				<input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
 				<div class="modal-body">
 					<div class="mb-3">
 						<label class="form-label font-weight-bold text-dark small mb-1">Pilih Tipe Intensi Pembatalan Berkas</label>
 						<select class="form-control font-weight-bold text-danger" name="cancel_reason_type" id="cancel-reason-type" required>
-							<option value="revision">REVISI DRAF KOMERSIAL (KEMBALIKAN KE PLACING SLIP)</option>
-							<option value="void">BATAL MUTLAK / VOID TRANSACTION (KUNCI MATI PERMANEN)</option>
+							<option value="revision_same">REVISI PAKAI PLACING LAMA</option>
+							<option value="clone_new">DUPLIKASI JADI PLACING BARU</option>
+							<option value="void">BATAL MUTLAK / VOID TRANSACTION</option>
 						</select>
+					</div>
+					<div class="alert alert-secondary py-2 border font-monospace mb-3" id="hint-cancel-msg" style="font-size: 11px; line-height: 1.3;">
+						<span class="text-blue font-weight-bold">*Option A:</span> Status Placing lama dikembalikan ke <strong>APPROVED</strong>. BISA langsung di-convert ulang.
 					</div>
 					<div class="alert alert-secondary py-2 border font-monospace mb-3" id="hint-cancel-msg" style="font-size: 11px; line-height: 1.3;">
 						<span class="text-blue font-weight-bold">*Opsi Revisi:</span> Status berkas Placing hulu akan dikembalikan ke <strong>APPROVED</strong>. Tombol konversi menyala kembali, tim Marketing tinggal klik untuk revisi cetak skema ulang sat-set tanpa ketik ulang data fisik aset.
@@ -341,15 +376,260 @@
 	</div>
 </div>
 
+<!-- MODAL CONFIRM DEAL KLIEN (ISSUE POLIS) -->
+<div class="modal fade" id="modal-confirm-deal" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">
+	<div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+		<div class="modal-content shadow-lg border-success">
+			<div class="modal-header bg-success text-white py-2">
+				<h5 class="modal-title font-weight-bold text-white"><?= tabler_icon('file-check') ?> Konfirmasi Deal Klien & Issue Polis Resmi</h5>
+				<button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+					<span aria-hidden="true">×</span>
+				</button>
+			</div>
+
+			<!-- 📌 PENTING: Tambahkan enctype multipart/form-data untuk upload file -->
+			<form action="<?= base_url('asuransi/quotation/confirm/' . $quote['id']) ?>" method="POST" enctype="multipart/form-data" id="form-confirm-deal">
+				<input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+				<input type="hidden" id="gross-premium-base" value="<?= (float)($quote['total_premium_gross'] ?? 0) ?>">
+
+				<div class="modal-body">
+					<div class="alert alert-info py-2 border font-monospace mb-3" style="font-size: 11px; line-height: 1.3;">
+						<strong>INFO PENERBITAN:</strong> Memproses status menjadi CONFIRMED akan menerbitkan <strong>Draf Invoice Resmi</strong> ke modul Finance.
+					</div>
+
+					<!-- 1. NOMOR POLIS / COVER NOTE & LAMPIRAN BERKAS -->
+					<div class="row">
+						<div class="col-md-6 mb-3">
+							<label class="form-label font-weight-bold text-dark small mb-1">Nomor Polis Resmi Asuransi Penanggung</label>
+							<input type="text" class="form-control font-monospace text-uppercase" name="policy_no" placeholder="E.G., POL-001/FIRE/2026/BDS">
+						</div>
+						<div class="col-md-6 mb-3">
+							<label class="form-label font-weight-bold text-dark small mb-1">Cover Note No.</label>
+							<input type="text" class="form-control font-monospace text-uppercase" name="cover_note_no" placeholder="E.G., CN-001/FIRE/2026/BDS">
+						</div>
+						<div class="col-12 mb-3">
+							<span class="text-muted small" style="font-size: 80%;">* Wajib mengisi salah satu: <strong>Nomor Polis ATAU Cover Note</strong>.</span>
+						</div>
+
+						<!-- 📌 FIX REVISI: LAMPIRAN BERKAS POLIS (OPSIONAL) -->
+						<div class="col-12 mb-3">
+							<label class="form-label font-weight-bold text-dark small mb-1">
+								<?= tabler_icon('paperclip') ?> Upload Lampiran Berkas Polis / Cover Note (Opsional)
+							</label>
+							<input type="file" name="policy_attachment" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+							<span class="text-muted small">Format disarankan PDF / Gambar Scan. Maksimal 5MB.</span>
+						</div>
+					</div>
+
+					<!-- 2. KURS VALAS (KHUSUS USD) -->
+					<?php if ($curr === 'USD'): ?>
+						<div class="mb-3">
+							<label class="form-label font-weight-bold text-dark small mb-1">Nilai Kurs Tukar (Exchange Rate 1 USD ke IDR) <span class="text-danger">*</span></label>
+							<div class="input-group">
+								<div class="input-group-prepend"><span class="input-group-text font-weight-bold">Rp</span></div>
+								<input type="text" class="form-control font-monospace font-weight-bold input-money" name="exchange_rate" placeholder="16.000" required>
+							</div>
+							<span class="text-muted small">Digunakan untuk pencatatan Jurnal Akuntansi Lokal & Pajak PPh/PPN.</span>
+						</div>
+					<?php endif; ?>
+
+					<hr class="my-3">
+
+					<!-- 3. EXTRA PREMI -->
+					<div class="mb-3">
+						<label class="form-label font-weight-bold text-dark small mb-1">Extra Premi / Biaya Perluasan Tambahan (<?= $curr ?>)</label>
+						<div class="input-group">
+							<div class="input-group-prepend"><span class="input-group-text font-weight-bold"><?= $curr ?></span></div>
+							<input type="text" class="form-control font-monospace font-weight-bold input-money" name="extra_premium" placeholder="0" placeholder="0">
+						</div>
+						<span class="text-muted small" style="font-size: 85%;">*Menambah nominal Grand Total Tagihan & Hutang Premi.</span>
+					</div>
+
+					<!-- INPUT PEMBUKUAN INTERNAL PER ASURANSI (SINGLE / SINDIKASI) -->
+					<?php
+					// Handle single insurer vs konsorsium
+					$insurers_list = [];
+					if (!empty($sindikasi_insurers)) {
+						$insurers_list = $sindikasi_insurers;
+					} else {
+						$insurers_list[] = [
+							'insurer_id' => 'single',
+							'insurer_name' => $quote['insurer_name'],
+							'premium_share_amount' => $quote['total_premium_gross']
+						];
+					}
+					?>
+
+					<!-- 📌 REVISI: INPUT PEMBUKUAN INTERNAL PER ASURANSI (SINGLE / SINDIKASI) -->
+					<?php
+					// Handle single insurer vs konsorsium
+					$insurers_list = [];
+					if (!empty($sindikasi_insurers)) {
+						$insurers_list = $sindikasi_insurers;
+					} else {
+						$insurers_list[] = [
+							'insurer_id' => 'single',
+							'insurer_name' => $quote['insurer_name'],
+							'premium_share_amount' => $quote['total_premium_gross']
+						];
+					}
+					?>
+
+					<div class="card border-secondary mb-2">
+						<div class="card-header py-2 bg-secondary text-white">
+							<span class="font-weight-bold small"><?= tabler_icon('calculator') ?> Input Komisi & Pembukuan per Asuransi</span>
+						</div>
+						<div class="table-responsive">
+							<table class="table table-bordered table-vcenter table-sm m-0">
+								<thead class="bg-light text-center" style="font-size: 11px;">
+									<tr>
+										<th>Asuransi & Share Premi</th>
+										<th width="15%">Komisi (%)</th>
+										<th width="20%">Additional Fee</th>
+										<th width="20%">Fee Base</th>
+										<th width="20%">Referral Fee</th>
+									</tr>
+								</thead>
+								<tbody style="font-size: 12px;">
+									<?php foreach ($insurers_list as $index => $ins): ?>
+										<?php
+										$insId = $ins['insurer_id'];
+										$insName = htmlspecialchars($ins['insurer_name']);
+										$shareAmt = (float)($ins['premium_share_amount']);
+										?>
+										<tr>
+											<td class="align-middle">
+												<div class="font-weight-bold text-dark text-truncate" style="max-width: 180px;" title="<?= $insName ?>"><?= $insName ?></div>
+												<div class="text-primary font-monospace" style="font-size: 11px;">Share: <?= $curr ?> <?= number_format($shareAmt, 2, ',', '.') ?></div>
+
+												<!-- DATA INVISIBLE -->
+												<input type="hidden" name="insurers[<?= $insId ?>][insurer_name]" value="<?= $insName ?>">
+												<input type="hidden" name="insurers[<?= $insId ?>][premium_share_amount]" value="<?= $shareAmt ?>" class="base-share-amount">
+											</td>
+											<td class="align-middle">
+												<div class="input-group input-group-sm">
+													<input type="text" name="insurers[<?= $insId ?>][commission_pct]" class="form-control font-monospace font-weight-bold text-right input-komisi" placeholder="0" required>
+													<div class="input-group-append"><span class="input-group-text font-weight-bold">%</span></div>
+												</div>
+												<div class="text-muted mt-1 hint-komisi text-right" style="font-size: 10px;"></div>
+											</td>
+											<td class="align-middle">
+												<div class="input-group input-group-sm">
+													<div class="input-group-prepend">
+														<select name="insurers[<?= $insId ?>][additional_fee_type]" class="form-control font-weight-bold bg-white mode-fee-type px-1">
+															<option value="nominal"><?= $curr ?></option>
+															<option value="percent">%</option>
+														</select>
+													</div>
+													<input type="text" name="insurers[<?= $insId ?>][additional_fee]" class="form-control font-monospace font-weight-bold text-right fee-calc-input" placeholder="0">
+												</div>
+												<div class="text-muted mt-1 calculated-hint text-right" style="font-size: 10px;"></div>
+											</td>
+											<td class="align-middle">
+												<div class="input-group input-group-sm">
+													<div class="input-group-prepend">
+														<select name="insurers[<?= $insId ?>][fee_base_type]" class="form-control font-weight-bold bg-white mode-fee-type px-1">
+															<option value="nominal"><?= $curr ?></option>
+															<option value="percent">%</option>
+														</select>
+													</div>
+													<input type="text" name="insurers[<?= $insId ?>][fee_base]" class="form-control font-monospace font-weight-bold text-right fee-calc-input" placeholder="0">
+												</div>
+												<div class="text-muted mt-1 calculated-hint text-right" style="font-size: 10px;"></div>
+											</td>
+											<td class="align-middle">
+												<div class="input-group input-group-sm">
+													<div class="input-group-prepend">
+														<select name="insurers[<?= $insId ?>][referral_fee_type]" class="form-control font-weight-bold bg-white mode-fee-type px-1">
+															<option value="nominal"><?= $curr ?></option>
+															<option value="percent">%</option>
+														</select>
+													</div>
+													<input type="text" name="insurers[<?= $insId ?>][referral_fee]" class="form-control font-monospace font-weight-bold text-right fee-calc-input" placeholder="0">
+												</div>
+												<div class="text-muted mt-1 calculated-hint text-right" style="font-size: 10px;"></div>
+											</td>
+										</tr>
+									<?php endforeach; ?>
+								</tbody>
+							</table>
+						</div>
+					</div>
+
+				</div>
+
+				<div class="modal-footer bg-light py-2">
+					<button type="button" class="btn btn-link link-secondary me-auto" data-dismiss="modal">Batal</button>
+					<button type="submit" class="btn btn-success font-weight-bold shadow-sm">
+						<?= tabler_icon('check') ?> Sahkan Deal & Terbitkan Invoice
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 	$(document).ready(function() {
 		$('#cancel-reason-type').change(function() {
-			if ($(this).val() === 'revision') {
-				$('#hint-cancel-msg').html('<span class="text-blue font-weight-bold">*Opsi Revisi:</span> Status berkas Placing hulu akan dikembalikan ke <strong>APPROVED</strong>. Tombol konversi menyala kembali, tim Marketing tinggal klik untuk revisi cetak skema ulang sat-set tanpa ketik ulang data fisik aset.');
+			let val = $(this).val();
+			if (val === 'revision_same') {
+				$('#hint-cancel-msg').html('<span class="text-blue font-weight-bold">*Option A:</span> Status Placing lama dikembalikan ke <strong>APPROVED</strong>. Tim Marketing bisa langsung convert ulang Placing tersebut.');
+			} else if (val === 'clone_new') {
+				$('#hint-cancel-msg').html('<span class="text-success font-weight-bold">*Option B (Recommended):</span> Sistem akan membuat <strong>Placing Slip BARU</strong> dengan Nomor Urut baru & copy aset lengkap. Placing lama & Quotation lama diarsip rapi.');
 			} else {
-				$('#hint-cancel-msg').html('<span class="text-danger font-weight-bold">*Opsi Batal Mutlak (Void):</span> Baik berkas Quotation hilir maupun berkas Placing hulu akan <strong>DIKUNCI MATI PERMANEN</strong> menjadi status Cancelled. Nomor dokumen hangus dan tidak bisa diproses lagi seumur hidup.');
+				$('#hint-cancel-msg').html('<span class="text-danger font-weight-bold">*Option C (Void):</span> Baik Quotation maupun Placing hulu akan <strong>DIKUNCI MATI PERMANEN</strong>.');
 			}
+		});
+	});
+</script>
+
+<script>
+	$(document).ready(function() {
+		const currSymbol = <?= json_encode($curr) ?>;
+
+		// Hitung Kalkulasi Realtime berbasis Class dalam Tabel
+		function calculateDynamicFee($container) {
+			let mode = $container.find('.mode-fee-type').val();
+			let inputVal = $container.find('.fee-calc-input').val().replace(/[^0-9.]/g, '');
+			let numVal = parseFloat(inputVal) || 0;
+
+			// Cari base share amount di dalam satu baris tr yang sama
+			let shareAmount = parseFloat($container.closest('tr').find('.base-share-amount').val()) || 0;
+			let hintEl = $container.closest('td').find('.calculated-hint');
+
+			if (mode === 'percent') {
+				let calculatedNominal = (shareAmount * numVal) / 100;
+				// Tampilkan nominal dengan warna hijau agar mencolok
+				hintEl.html(`<span class="text-success font-weight-bold">Nominal: ${currSymbol} ${new Intl.NumberFormat('id-ID').format(calculatedNominal)}</span>`);
+			} else {
+				hintEl.html('');
+			}
+		}
+
+		// Event Komisi Realtime
+		$(document).on('keyup change', '.input-komisi', function() {
+			let pct = parseFloat($(this).val().replace(/[^0-9.]/g, '')) || 0;
+			let shareAmount = parseFloat($(this).closest('tr').find('.base-share-amount').val()) || 0;
+			let hintEl = $(this).closest('td').find('.hint-komisi');
+
+			let nominal = (shareAmount * pct) / 100;
+			// Tampilkan komisi kotor dengan warna biru
+			hintEl.html(`<span class="text-primary font-weight-bold">${currSymbol} ${new Intl.NumberFormat('id-ID').format(nominal)}</span>`);
+		});
+
+		// Event saat ganti mode Nominal / %
+		$(document).on('change', '.mode-fee-type', function() {
+			let $container = $(this).closest('.input-group');
+			$container.find('.fee-calc-input').val('0');
+			calculateDynamicFee($container);
+		});
+
+		// Event saat ketik angka
+		$(document).on('keyup change', '.fee-calc-input', function() {
+			let $container = $(this).closest('.input-group');
+			calculateDynamicFee($container);
 		});
 	});
 </script>

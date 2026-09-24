@@ -10,6 +10,7 @@ class Client extends BaseController
 		$this->requireRole(['superadmin', 'marketing', 'underwriter', 'finance']);
 
 		$this->load->model('Client_model', 'client_m');
+		$this->load->model('User_model');
 		$this->load->library('form_validation');
 		$this->load->helper(['app_bds', 'string']);
 	}
@@ -33,64 +34,142 @@ class Client extends BaseController
 		$data['clients']    = $this->client_m->getData($perPage, $offset, $search, $branchScope);
 		$data['pagination'] = _pagination('asuransi/client', $totalRows, $perPage, 3);
 
-		// Muat data cabang untuk pilihan drop-down input form (Khusus superadmin pusat)
-		$this->load->model('User_model');
-		$data['branches']   = $this->User_model->getBranches();
-		$data['segmentasi'] = $this->User_model->getSegmentasi();
-
 		$data['offset']    = $offset;
 		$data['search']    = $search;
-		$data['title'] = 'Master Data Klien';
+		$data['title']     = 'Master Data Klien';
 
 		$this->loadView('pages/asuransi/client/index', $data);
 	}
 
-	public function store()
+	/**
+	 * Halaman Form Tambah Klien Baru
+	 */
+	public function create()
 	{
-		// Gembok Aksi: Hanya superadmin dan marketing yang boleh menambah data klien baru
 		$this->requireRole(['superadmin', 'marketing']);
 
-		// $this->form_validation->set_rules('code', 'Kode Klien', 'required|alpha_dash|is_unique[clients.code]|max_length[50]');
+		$data['title']     = 'Tambah Klien Baru';
+		$data['client']        = null;
+		$data['formAction']    = site_url('asuransi/client/store');
+		$data['branches']      = $this->User_model->getBranches();
+		$data['segmentasi']    = $this->User_model->getSegmentasi();
+
+		// Ambil daftar klien yang dikualifikasikan sebagai Holding/Parent
+		$data['parentClients'] = $this->db->get_where('clients', [
+			'client_group_type' => 'group_parent',
+			'deleted_at'        => null
+		])->result_array();
+
+		$this->loadView('pages/asuransi/client/form', $data);
+	}
+
+	/**
+	 * Halaman Detail Profil Klien
+	 */
+	public function detail(int $id)
+	{
+		$client = $this->client_m->getById($id);
+		if (!$client) {
+			$this->session->set_flashdata('error', 'Data nasabah tidak ditemukan.');
+			redirect('asuransi/client');
+		}
+
+		// Proteksi Cabang
+		if ($this->authUser['branch_id'] !== null && $this->authUser['branch_id'] != $client['branch_id']) {
+			$this->accessDenied();
+		}
+
+		// Ambil nama induk perusahaan jika klien ini adalah anak group
+		if (!empty($client['parent_client_id'])) {
+			$parent = $this->client_m->getById($client['parent_client_id']);
+			$client['parent_client_name'] = $parent['name'] ?? '—';
+		}
+
+		$data['client']    = $client;
+		$data['canEdit']   = in_array($this->authUser['role_name'] ?? '', ['superadmin', 'marketing']);
+		$data['canDelete'] = ($this->authUser['role_name'] ?? '') === 'superadmin';
+		$data['title']     = 'Detail Klien - ' . $client['name'];
+
+		$this->loadView('pages/asuransi/client/detail', $data);
+	}
+
+	/**
+	 * Halaman Form Edit Klien
+	 */
+	public function edit(int $id)
+	{
+		$this->requireRole(['superadmin', 'marketing']);
+
+		$client = $this->client_m->getById($id);
+		if (!$client) {
+			$this->session->set_flashdata('error', 'Data nasabah tidak ditemukan.');
+			redirect('asuransi/client');
+		}
+
+		if ($this->authUser['branch_id'] !== null && $this->authUser['branch_id'] != $client['branch_id']) {
+			$this->accessDenied();
+		}
+
+		$data['pageTitle']     = 'Ubah Profil Klien';
+		$data['client']        = $client;
+		$data['formAction']    = site_url('client/update_process/' . $id);
+		$data['branches']      = $this->User_model->getBranches();
+		$data['segmentasi']    = $this->User_model->getSegmentasi();
+
+		// Ambil daftar holding (kecuali dirinya sendiri)
+		$data['parentClients'] = $this->db->where('id !=', $id)
+			->where('client_group_type', 'group_parent')
+			->where('deleted_at', null)
+			->get('clients')
+			->result_array();
+
+		$this->loadView('pages/asuransi/client/form', $data);
+	}
+
+	public function store()
+	{
+		$this->requireRole(['superadmin', 'marketing']);
+
 		$this->form_validation->set_rules('name', 'Nama Klien', 'required|max_length[100]');
-		$this->form_validation->set_rules('segmentation', 'Segmentasi', 'required|integer');
 
 		if ($this->form_validation->run() == FALSE) {
 			$this->session->set_flashdata('error', validation_errors());
-			redirect('client');
+			redirect('asuransi/client/create');
 		}
 
-		// Tentukan otomatis branch_id: Jika user cabang, pasang id cabangnya. Jika superadmin, ambil dari input select form.
 		$assignedBranch = ($this->authUser['branch_id'] !== null) ? $this->authUser['branch_id'] : $this->input->post('branch_id', true);
 
 		if (empty($assignedBranch)) {
 			$this->session->set_flashdata('error', 'Kantor cabang penanggung jawab wajib ditentukan.');
-			redirect('client');
+			redirect('asuransi/client/create');
 		}
 
 		$input = [
-			'branch_id'    => $assignedBranch,
-			// 'code'         => $this->input->post('code', true),
-			'code'         => "CL-" . strtoupper(random_string('alnum', 6)),
-			'name'         => $this->input->post('name', true),
-			'segmentasi' => $this->input->post('segmentation', true),
-			'cab_segmentasi' => $this->input->post('cab_segmentation', true) ?? 0,
-			'npwp'         => $this->input->post('npwp', true),
-			'address'      => $this->input->post('address', true),
-			'phone'        => $this->input->post('phone', true),
-			'email'        => $this->input->post('email', true),
-			'pic_name'     => $this->input->post('pic_name', true),
-			'pic_phone'    => $this->input->post('pic_phone', true),
-			'created_by'   => $this->authUser['id']
+			'branch_id'         => $assignedBranch,
+			'code'              => "CL-" . strtoupper(random_string('alnum', 6)),
+			'name'              => $this->input->post('name', true),
+			'client_group_type' => $this->input->post('client_group_type', true) ?: 'non_group',
+			'parent_client_id'  => $this->input->post('parent_client_id', true) ?: null,
+			'segmentasi'        => $this->input->post('segmentation', true) ?? 0,
+			'cab_segmentasi'    => $this->input->post('cab_segmentation', true) ?? 0,
+			'npwp'              => $this->input->post('npwp', true),
+			'address'           => $this->input->post('address', true),
+			'phone'             => $this->input->post('phone', true),
+			'email'             => $this->input->post('email', true),
+			'pic_name'          => $this->input->post('pic_name', true),
+			'pic_phone'         => $this->input->post('pic_phone', true),
+			'created_by'        => $this->authUser['id']
 		];
 
 		if ($this->client_m->insert($input)) {
-			$this->audit('client', 'create', $this->db->insert_id(), [], $input, 'Mendaftarkan akun nasabah baru: ' . $input['name']);
+			$newId = $this->db->insert_id();
+			$this->audit('client', 'create', $newId, [], $input, 'Mendaftarkan akun nasabah baru: ' . $input['name']);
 			$this->session->set_flashdata('success', 'Nasabah baru berhasil didaftarkan.');
+			redirect('asuransi/client/detail/' . $newId);
 		} else {
 			$this->session->set_flashdata('error', 'Gagal menyimpan data nasabah baru.');
+			redirect('asuransi/client/create');
 		}
-
-		redirect('asuransi/client');
 	}
 
 	public function update_process(int $id)
@@ -100,48 +179,46 @@ class Client extends BaseController
 		$client = $this->client_m->getById($id);
 		if (!$client) {
 			$this->session->set_flashdata('error', 'Data nasabah tidak ditemukan.');
-			redirect('client');
+			redirect('asuransi/client');
 		}
 
-		// Proteksi Lanjutan: Staf cabang dilarang keras mengedit data klien milik cabang lain via manipulasi ID URL
 		if ($this->authUser['branch_id'] !== null && $this->authUser['branch_id'] != $client['branch_id']) {
 			$this->accessDenied();
 		}
 
-		$isUnique = ($this->input->post('code') !== $client['code']) ? '|is_unique[clients.code]' : '';
-		$this->form_validation->set_rules('code', 'Kode Klien', 'required|alpha_dash|max_length[50]' . $isUnique);
 		$this->form_validation->set_rules('name', 'Nama Klien', 'required|max_length[100]');
-		$this->form_validation->set_rules('is_active', 'Status', 'required|in_list[0,1]');
 
 		if ($this->form_validation->run() == FALSE) {
 			$this->session->set_flashdata('error', validation_errors());
-			redirect('client');
+			redirect('asuransi/client/edit/' . $id);
 		}
 
 		$assignedBranch = ($this->authUser['branch_id'] !== null) ? $this->authUser['branch_id'] : $this->input->post('branch_id', true);
 
 		$input = [
-			'branch_id'    => $assignedBranch,
-			'code'         => $this->input->post('code', true),
-			'name'         => $this->input->post('name', true),
-			'segmentasi' => $this->input->post('segmentation', true),
-			'cab_segmentasi' => $this->input->post('cab_segmentation', true) ?? 0,
-			'npwp'         => $this->input->post('npwp', true),
-			'address'      => $this->input->post('address', true),
-			'phone'        => $this->input->post('phone', true),
-			'email'        => $this->input->post('email', true),
-			'pic_name'     => $this->input->post('pic_name', true),
-			'pic_phone'    => $this->input->post('pic_phone', true),
-			'is_active'    => $this->input->post('is_active', true),
+			'branch_id'         => $assignedBranch,
+			'name'              => $this->input->post('name', true),
+			'client_group_type' => $this->input->post('client_group_type', true) ?: 'non_group',
+			'parent_client_id'  => $this->input->post('parent_client_id', true) ?: null,
+			'segmentasi'        => $this->input->post('segmentation', true) ?? 0,
+			'cab_segmentasi'    => $this->input->post('cab_segmentation', true) ?? 0,
+			'npwp'              => $this->input->post('npwp', true),
+			'address'           => $this->input->post('address', true),
+			'phone'             => $this->input->post('phone', true),
+			'email'             => $this->input->post('email', true),
+			'pic_name'          => $this->input->post('pic_name', true),
+			'pic_phone'         => $this->input->post('pic_phone', true),
+			'is_active'         => $this->input->post('is_active', true) ?? 1,
 		];
 
 		if ($this->client_m->update($id, $input)) {
 			$this->audit('client', 'update', $id, $client, $input, 'Mengubah profile informasi data klien ID: ' . $id);
 			$this->session->set_flashdata('success', 'Data profil nasabah berhasil diperbarui.');
+			redirect('asuransi/client/detail/' . $id);
 		} else {
 			$this->session->set_flashdata('error', 'Gagal memperbarui data.');
+			redirect('asuransi/client/edit/' . $id);
 		}
-		redirect('asuransi/client');
 	}
 
 	public function delete(int $id)
@@ -167,7 +244,6 @@ class Client extends BaseController
 				->set_output(json_encode(['error' => 'Segmentasi bisnis is required.'], JSON_PRETTY_PRINT));
 		}
 
-		$this->load->model('User_model');
 		$cab_segmentasi = $this->User_model->getCabSegmentasiBySegmen($segmen_id);
 
 		return $this->output

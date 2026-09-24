@@ -11,7 +11,7 @@ class Quotation_model extends CI_Model
 	 */
 	public function getData(int $limit, int $offset, ?string $search = null, ?int $branchId = null): array
 	{
-		$this->db->select('q.*, c.name as client_name, u.username as creator_username')
+		$this->db->select('q.*, c.name as client_name, u.nama as creator_username')
 			->from('quotations q')
 			->join('clients c', 'c.id = q.client_id')
 			->join('users u', 'u.id = q.created_by')

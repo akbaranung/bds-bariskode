@@ -1,3 +1,4 @@
+<!-- asuransi/invoice/create.php -->
 <div class="page-header d-print-none">
 	<div class="container-fluid">
 		<div class="row g-2 align-items-center">
@@ -82,7 +83,7 @@
 								</div>
 								<div class="col-6">
 									<div class="mb-3">
-										<label class="form-label text-muted small">Maskapai Asuransi (Insurer)</label>
+										<label class="form-label text-muted small">Asuransi (Insurer)</label>
 										<input type="text" id="view-insurer" class="form-control small bg-light" readonly>
 									</div>
 								</div>

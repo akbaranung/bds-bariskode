@@ -10,14 +10,14 @@ class Client_model extends CI_Model
 	 */
 	public function getData(int $limit, int $offset, ?string $search = null, ?int $branchId = null): array
 	{
-		$this->db->select('c.*, b.name as branch_name, s.nama as nama_segmen, cs.nama_cabang as nama_cab_segmen')
+		$this->db->select('c.*, b.name as branch_name, s.nama as nama_segmen, cs.nama_cabang as nama_cab_segmen, parent.name as parent_client_name')
 			->from('clients c')
 			->join('branches b', 'b.id = c.branch_id')
 			->join('segmentasi s', 's.id = c.segmentasi', 'left')
 			->join('cabang_segmentasi cs', 'cs.id = c.cab_segmentasi', 'left')
+			->join('clients parent', 'parent.id = c.parent_client_id', 'left') // 📌 Join Induk Perusahaan
 			->where('c.deleted_at', null);
 
-		// BENTENG ISOLASI CABANG: Jika bukan orang pusat (HQ), kunci query ke cabangnya sendiri
 		if ($branchId !== null) {
 			$this->db->where('c.branch_id', $branchId);
 		}
@@ -69,20 +69,22 @@ class Client_model extends CI_Model
 	{
 		$this->db->trans_start();
 		$this->db->insert(self::TABLE, [
-			'branch_id'    => $data['branch_id'],
-			'code'         => strtoupper($data['code']),
-			'name'         => $data['name'],
-			'segmentasi' => $data['segmentasi'],
-			'cab_segmentasi' => $data['cab_segmentasi'] ?? 0,
-			'npwp'         => $data['npwp'] ?? null,
-			'address'      => $data['address'] ?? null,
-			'phone'        => $data['phone'] ?? null,
-			'email'        => $data['email'] ?? null,
-			'pic_name'     => $data['pic_name'] ?? null,
-			'pic_phone'    => $data['pic_phone'] ?? null,
-			'is_active'    => 1,
-			'created_by'   => $data['created_by'],
-			'created_at'   => date('Y-m-d H:i:s')
+			'branch_id'         => $data['branch_id'],
+			'code'              => strtoupper($data['code']),
+			'name'              => $data['name'],
+			'client_group_type' => $data['client_group_type'] ?? 'non_group', // 📌 New Field
+			'parent_client_id'  => $data['parent_client_id'] ?? null,        // 📌 New Field
+			'segmentasi'        => $data['segmentasi'],
+			'cab_segmentasi'    => $data['cab_segmentasi'] ?? 0,
+			'npwp'              => $data['npwp'] ?? null,
+			'address'           => $data['address'] ?? null,
+			'phone'             => $data['phone'] ?? null,
+			'email'             => $data['email'] ?? null,
+			'pic_name'          => $data['pic_name'] ?? null,
+			'pic_phone'         => $data['pic_phone'] ?? null,
+			'is_active'         => 1,
+			'created_by'        => $data['created_by'],
+			'created_at'        => date('Y-m-d H:i:s')
 		]);
 		$this->db->trans_complete();
 		return $this->db->trans_status();

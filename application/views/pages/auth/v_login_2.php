@@ -54,7 +54,7 @@
 
     <div class="card shadow p-4">
       <a class="navbar-brand mx-auto mt-2 flex-fill text-center" href="<?= base_url('/') ?>">
-        <img src="<?= base_url('assets') ?>/images/logo.png" alt="logo" class="w-100">
+        <img src="<?= $utility['logo'] ?>" alt="logo" class="w-100">
       </a>
       <br>
       <?php if ($this->session->flashdata('error')) : ?>

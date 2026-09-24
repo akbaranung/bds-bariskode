@@ -6,7 +6,7 @@
 				<h2 class="page-title">Modul Operasional</h2>
 				<p class="text-muted">Placing Slip (Pengajuan Risiko)</p>
 			</div>
-			<?php if (in_array($userRole, ['superadmin', 'underwriter'])): ?>
+			<?php if (in_array($userRole, ['superadmin', 'underwriter', 'marketing'])): ?>
 				<div class="col-auto ms-auto d-print-none">
 					<div class="btn-list">
 						<a href="<?= base_url('asuransi/placing/create') ?>" class="btn btn-primary d-none d-sm-inline-block">
@@ -40,7 +40,7 @@
 
 		<div class="card">
 			<div class="card-body border-bottom py-3">
-				<form action="<?= base_url('placing') ?>" method="GET">
+				<form action="<?= base_url('asuransi/placing') ?>" method="GET">
 					<div class="d-flex align-items-center justify-content-between">
 						<div class="text-muted">Daftar Berkas Pengajuan Risiko Asuransi</div>
 						<div class="ms-auto text-muted">
@@ -69,7 +69,7 @@
 					<tbody>
 						<?php if (empty($placings)): ?>
 							<tr>
-								<td colspan="7" class="text-center text-muted py-4">Belum ada data berkas placing slip terekam.</td>
+								<td colspan="8" class="text-center text-muted py-4">Belum ada data berkas placing slip terekam.</td>
 							</tr>
 						<?php else: ?>
 							<?php $no = $offset + 1; ?>
@@ -79,6 +79,7 @@
 									<td>
 										<div class="font-weight-medium"><strong class="text-primary"><?= htmlspecialchars($p['placing_no']) ?></strong></div>
 										<div class="small text-muted"><?= date('d M Y H:i', strtotime($p['created_at'])) ?> WIB</div>
+										<div class="small text-muted"><i class="fe fe-user me-1"></i>Created by: <strong><?= htmlspecialchars($p['creator_nama'] ?? 'System') ?></strong></div>
 									</td>
 									<td>
 										<div class="font-weight-medium"><strong><?= htmlspecialchars($p['client_name']) ?></strong></div>
@@ -86,8 +87,21 @@
 											<div class="small text-warning">QQ: <?= htmlspecialchars($p['insured_name_qq']) ?></div>
 										<?php endif; ?>
 									</td>
-									<td><span class="badge bg-pink fw-bold text-white"><?= htmlspecialchars($p['type_of_cover']) ?></span></td>
-									<td><span class="text-dark fw-bold"><?= htmlspecialchars($p['insurer_name']) ?></span></td>
+									<td>
+										<span class="badge bg-pink fw-bold text-white"><?= htmlspecialchars($p['type_of_cover']) ?></span>
+										<span class="badge bg-secondary-lt font-weight-bold ms-1"><?= htmlspecialchars($p['currency'] ?? 'IDR') ?></span>
+									</td>
+									<td>
+										<span class="text-dark fw-bold"><?= htmlspecialchars($p['insurer_name']) ?></span>
+										<div class="small text-muted">
+
+											<?php if (!empty($p['marketing_nama'])): ?>
+												<span class="badge bg-blue-lt text-blue font-weight-bold"><i class="fe fe-briefcase me-1"></i><?= htmlspecialchars($p['marketing_nama']) ?></span>
+											<?php else: ?>
+												<span class="text-muted small">-</span>
+											<?php endif; ?>
+										</div>
+									</td>
 									<td>
 										<?php if ($p['status'] === 'placed'): ?>
 											<span class="badge bg-warning text-white">Diajukan (Placed)</span>

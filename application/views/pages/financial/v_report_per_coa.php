@@ -114,13 +114,13 @@
 											$no = ($offset ?? 0) + 1;
 											if ($coa) :
 												foreach ($coa as $a) :
-													$coa_debit  = $this->M_coa->getCoa($a->akun_debit);
-													$coa_kredit = $this->M_coa->getCoa($a->akun_kredit);
+													$coa_debit = ($a->akun_debit) ? $this->M_coa->getCoa($a->akun_debit) : '-';
+													$coa_kredit = ($a->akun_kredit) ? $this->M_coa->getCoa($a->akun_kredit) : '-';
 											?>
 													<tr>
 														<td rowspan=2><?= $no++ ?></td>
 														<td><?= ($a->tanggal) ? format_indo($a->tanggal) : '-' ?></td>
-														<td><?= $a->akun_debit ?> - <?= $coa_debit['nama_perkiraan'] ?></td>
+														<td><?= ($a->akun_debit) ? $a->akun_debit . ' - ' . $coa_debit['nama_perkiraan']  : '' ?></td>
 														<td class="text-right"><?= rupiah($a->jumlah_debit) ?></td>
 														<td class="text-right">0</td>
 														<td style="white-space: pre-line;"><?= $a->keterangan ?></td>
@@ -142,7 +142,7 @@
 													<tr>
 														<!-- <td></td> -->
 														<td><?= ($a->tanggal) ? format_indo($a->tanggal) : '-' ?></td>
-														<td><?= $a->akun_kredit ?> - <?= $coa_kredit['nama_perkiraan'] ?></td>
+														<td><?= ($a->akun_kredit) ? $a->akun_kredit . ' - ' . $coa_kredit['nama_perkiraan']  : '' ?></td>
 														<td class="text-right">0</td>
 														<td class="text-right"><?= rupiah($a->jumlah_kredit) ?></td>
 														<td style="white-space: pre-line;"><?= $a->keterangan ?></td>
@@ -196,8 +196,8 @@
 											$no = ($offset ?? 0) + 1;
 											if ($coa) :
 												foreach ($coa as $a) :
-													$nama_coa_debit  = $this->M_coa->getCoa($a->akun_debit)['nama_perkiraan'];
-													$nama_coa_kredit = $this->M_coa->getCoa($a->akun_kredit)['nama_perkiraan'];
+													$nama_coa_debit = ($a->akun_debit) ? $this->M_coa->getCoa($a->akun_debit)['nama_perkiraan'] : '-';
+													$nama_coa_kredit = ($a->akun_kredit) ? $this->M_coa->getCoa($a->akun_kredit)['nama_perkiraan'] : '-';
 											?>
 													<tr>
 														<td><?= $no++ ?></td>

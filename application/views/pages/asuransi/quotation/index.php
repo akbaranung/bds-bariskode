@@ -2,9 +2,8 @@
 	<div class="container-fluid">
 		<div class="row g-2 align-items-center">
 			<div class="col">
-				<div class="page-pretitle"></div>
 				<h2 class="page-title">Modul Komersial</h2>
-				<p class="page-title">Quotation Slip (Surat Penawaran Klien)</p>
+				<p class="text-muted">Quotation Slip (Surat Penawaran Klien)</p>
 			</div>
 		</div>
 	</div>
@@ -51,21 +50,21 @@
 								<th width="40">No</th>
 								<th>No. Quotation / Tanggal</th>
 								<th>Nama Nasabah (Client)</th>
-								<th>Perekam / Log Berkas</th>
 								<th>Jenis Jaminan (Cover)</th>
 								<th width="100" class="text-center">Status</th>
-								<th class="text-end">Amount</th>
-								<!-- <th width="80" class="text-center">Aksi</th> -->
+								<th class="text-end">Amount Tagihan</th>
+								<th>Perekam / Log Berkas</th>
 							</tr>
 						</thead>
 						<tbody>
 							<?php if (empty($quotations)): ?>
 								<tr>
-									<td colspan="9" class="text-center text-muted py-4">Belum ada dokumen penawaran quotation terekam.</td>
+									<td colspan="7" class="text-center text-muted py-4">Belum ada dokumen penawaran quotation terekam.</td>
 								</tr>
 							<?php else: ?>
 								<?php $no = $offset + 1; ?>
 								<?php foreach ($quotations as $q): ?>
+									<?php $curr = htmlspecialchars($q['currency'] ?? 'IDR'); ?>
 									<tr>
 										<td><span class="text-muted"><?= $no++ ?></span></td>
 										<td>
@@ -80,13 +79,10 @@
 										</td>
 
 										<td>
-											<div class="font-weight-medium text-dark small"><?= htmlspecialchars($q['creator_name'] ?? 'SYSTEM SYSTEM') ?></div>
-											<div class="small text-muted" style="font-size: 85%;"><?= date('d/m/Y H:i', strtotime($q['created_at'])) ?></div>
+											<span class="badge bg-primary text-white font-weight-bold"><?= htmlspecialchars($q['type_of_cover']) ?></span>
 										</td>
 
-										<td><span class="badge bg-primary text-white font-weight-bold"><?= htmlspecialchars($q['type_of_cover']) ?></span></td>
-
-										<td class="">
+										<td class="text-center">
 											<?php
 											$status = strtolower($q['status']);
 											if ($status === 'confirmed') {
@@ -96,12 +92,10 @@
 											} elseif ($status === 'paid') {
 												echo '<span class="badge bg-success text-teal-fg font-weight-bold">Paid</span>';
 											} elseif ($status === 'revised') {
-												// Render Batal karena Revisi + Tooltip Info
 												$tooltipText = "<strong>ALASAN REVISI:</strong><br>" . (!empty($q['cancel_notes']) ? htmlspecialchars($q['cancel_notes']) : 'TIDAK ADA CATATAN');
 												echo '<span class="badge bg-info text-white font-weight-bold me-1">Revised</span>';
 												echo '<span class="text-muted cursor-pointer" data-bs-toggle="tooltip" data-bs-html="true" title="' . $tooltipText . '">' . tabler_icon('info-circle') . '</span>';
 											} elseif ($status === 'cancelled') {
-												// Render Batal Mutlak + Tooltip Info
 												$tooltipText = "<strong>ALASAN VOID MUTLAK:</strong><br>" . (!empty($q['cancel_notes']) ? htmlspecialchars($q['cancel_notes']) : 'TIDAK ADA CATATAN');
 												echo '<span class="badge bg-danger text-white font-weight-bold me-1" data-bs-toggle="tooltip" data-bs-html="true" title="' . $tooltipText . '">Cancelled ' . tabler_icon('info-circle') . '</span>';
 											} else {
@@ -111,8 +105,14 @@
 										</td>
 
 										<td class="text-end font-monospace font-weight-bold text-dark">
-											Bill: <?= number_format($q['total_amount'], 0, ',', '.') ?>
-											<div class="small text-muted">TSI <?= number_format($q['total_sum_insured'], 0, ',', '.') ?></div>
+											Bill: <?= $curr ?> <?= number_format($q['total_amount'], 2, ',', '.') ?>
+											<div class="small text-muted">TSI <?= $curr ?> <?= number_format($q['total_sum_insured'], 2, ',', '.') ?></div>
+										</td>
+
+
+										<td>
+											<div class="font-weight-medium text-dark small"><?= htmlspecialchars($q['creator_name'] ?? 'System') ?></div>
+											<div class="small text-muted" style="font-size: 85%;"><?= date('d/m/Y H:i', strtotime($q['created_at'])) ?></div>
 										</td>
 									</tr>
 								<?php endforeach; ?>

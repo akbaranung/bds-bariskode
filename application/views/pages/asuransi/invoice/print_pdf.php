@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+<?php $curr = 'IDR'; ?>
 
 <head>
 	<meta charset="UTF-8">
@@ -7,220 +8,566 @@
 	<style>
 		body {
 			font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-			font-size: 11px;
+			font-size: 11pt;
 			line-height: 1.4;
-			color: #333;
+			color: #222;
 			margin: 0;
 			padding: 0;
 		}
 
-		.header-table,
-		.meta-table,
-		.items-table {
+		.company-name {
+			font-size: 16px;
+			font-weight: bold;
+			color: #1e3a5f;
+			margin: 0 0 2px 0;
+		}
+
+		.company-line {
+			border-bottom: 2px solid #1e3a5f;
+			padding-bottom: 8px;
+			margin-bottom: 16px;
+		}
+
+		.to-block {
+			margin-bottom: 4px;
+		}
+
+		.to-label {
+			font-size: 10px;
+			color: #555;
+		}
+
+		.to-name {
+			font-size: 12px;
+			font-weight: bold;
+			text-transform: uppercase;
+		}
+
+		.to-address {
+			font-size: 10.5px;
+			color: #444;
+		}
+
+		.meta-right-table {
 			width: 100%;
 			border-collapse: collapse;
-			margin-bottom: 20px;
+			margin: 10px 0 14px 0;
 		}
 
-		.header-title {
-			font-size: 18px;
-			font-weight: bold;
-			color: #1e40af;
-			text-transform: uppercase;
-			margin: 0;
+		.meta-right-table td {
+			font-size: 10.5px;
+			padding: 1px 0;
 		}
 
-		.text-muted {
-			color: #666;
-			font-size: 10px;
+		.meta-right-table .meta-label {
+			width: 110px;
+			color: #555;
 		}
 
-		.text-end {
-			text-align: right;
-		}
-
-		.text-center {
+		.title-box {
+			border-top: 1px solid #000;
+			border-bottom: 1px solid #000;
 			text-align: center;
+			padding: 6px 0;
+			margin-bottom: 10px;
 		}
 
-		.badge-status {
-			background-color: #fee2e2;
-			color: #b91c1c;
-			padding: 4px 8px;
+		.title-box .main-title {
 			font-weight: bold;
-			border-radius: 4px;
+			font-size: 12.5px;
 			text-transform: uppercase;
-			font-size: 9px;
-			display: inline-block;
 		}
 
-		.section-title {
+		.title-box .sub-title {
+			font-weight: bold;
 			font-size: 11px;
+			color: #1e3a5f;
 			text-transform: uppercase;
-			color: #374151;
-			font-weight: bold;
-			background-color: #f3f4f6;
-			padding: 4px 6px;
-			margin-bottom: 8px;
-			border-left: 3px solid #1e40af;
+			margin-top: 2px;
 		}
 
-		.fw-bold {
-			font-weight: bold;
+		.intro-text {
+			font-size: 10pt;
+			margin-bottom: 14px;
 		}
 
-		.text-blue {
-			color: #1e40af;
+		.info-table {
+			width: 100%;
+			border-collapse: collapse;
+			margin-bottom: 14px;
 		}
 
-		.text-red {
-			color: #b91c1c;
-		}
-
-		.items-table th {
-			background-color: #f9fafb;
-			font-weight: bold;
-			border: 1px solid #e5e7eb;
-			padding: 8px;
-		}
-
-		.items-table td {
-			border: 1px solid #e5e7eb;
-			padding: 8px;
+		.info-table td {
+			font-size: 10pt;
+			padding: 3px 0;
 			vertical-align: top;
 		}
 
-		.grand-total-row {
-			font-weight: bold;
-			font-size: 12px;
-			background-color: #fee2e2;
-			color: #b91c1c;
+		.info-label {
+			width: 22%;
+			color: #333;
 		}
 
-		.bank-box {
-			background-color: #eff6ff;
-			border: 1px dashed #1e40af;
-			padding: 10px;
-			font-size: 10px;
-			border-radius: 4px;
+		.info-colon {
+			width: 2%;
+		}
+
+		.info-value {
+			width: 76%;
+		}
+
+		.due-note {
+			font-size: 9.5pt;
+			margin-bottom: 10px;
+			color: #333;
+		}
+
+		.bank-table {
+			width: 100%;
+			border-collapse: collapse;
+			margin-bottom: 16px;
+		}
+
+		.bank-table td {
+			font-size: 9.5pt;
+			padding: 2px 0;
+			vertical-align: top;
+		}
+
+		.bank-label {
+			width: 22%;
+			color: #333;
+		}
+
+		.bank-colon {
+			width: 2%;
+		}
+
+		.bank-value {
+			width: 76%;
+		}
+
+		.installment-table {
+			width: 100%;
+			border-collapse: collapse;
+			margin-bottom: 16px;
+		}
+
+		.installment-table th {
+			background-color: #1e3a5f;
+			color: #fff;
+			border: 1px solid #1e3a5f;
+			padding: 5px;
+			font-size: 9pt;
+			text-transform: uppercase;
+			text-align: left;
+		}
+
+		.installment-table td {
+			border: 1px solid #ccc;
+			padding: 5px;
+			font-size: 9pt;
+		}
+
+		/* 📌 STYLING BARU UNTUK TABEL LAMPIRAN (ITEMS TABLE) */
+		.attachment-header {
+			margin-top: 20px;
+			margin-bottom: 10px;
+			border-bottom: 2px solid #1e3a5f;
+			padding-bottom: 5px;
+		}
+
+		.attachment-title {
+			font-size: 12px;
+			font-weight: bold;
+			color: #1e3a5f;
+			text-transform: uppercase;
+		}
+
+		.attachment-subtitle {
+			font-size: 9.5px;
+			color: #555;
+		}
+
+		.items-table {
+			width: 100%;
+			border-collapse: collapse;
+			margin-top: 8px;
+			margin-bottom: 16px;
+		}
+
+		.items-table th {
+			background-color: #1e3a5f;
+			color: #fff;
+			border: 1px solid #1e3a5f;
+			padding: 6px;
+			font-size: 9pt;
+			text-transform: uppercase;
+			vertical-align: middle;
+		}
+
+		.items-table td {
+			border: 1px solid #ccc;
+			padding: 6px;
+			font-size: 9pt;
+			vertical-align: top;
+		}
+
+		.items-table .total-row td {
+			font-weight: bold;
+			background-color: #f3f4f6;
+			border-top: 2px solid #1e3a5f;
+		}
+
+		.text-end {
+			text-align: right !important;
+		}
+
+		.text-center {
+			text-align: center !important;
+		}
+
+		.signature-block {
+			margin-top: 30px;
+			font-size: 10pt;
+		}
+
+		.signature-line {
+			border-top: 1px solid #000;
+			margin-top: 80px;
+			padding-top: 4px;
+			width: 220px;
+		}
+
+		.copy-block {
+			margin-top: 25px;
+			font-size: 9px;
+			color: #444;
+		}
+
+		.footer-note {
+			margin-top: 25px;
+			font-size: 8.5px;
+			color: #666;
+			border-top: 1px solid #ddd;
+			padding-top: 6px;
+		}
+
+		.page-break {
+			page-break-before: always;
 		}
 	</style>
 </head>
 
 <body>
 
-	<table class="header-table">
+	<?php
+	$currTerm = 1;
+	if (preg_match('/-T(\d+)$/i', $invoice['invoice_no'], $m)) {
+		$currTerm = (int) $m[1];
+	}
+	$totalTermsCount = !empty($installments) ? count($installments) : 1;
+	$itemCount = count($items);
+
+	$totalSumInsured = 0;
+	$totalPremiumGross = 0;
+	foreach ($items as $it) {
+		$totalSumInsured += $it['sum_insured'];
+		$totalPremiumGross += $it['premium_amount'];
+	}
+
+	// $totalSumInsured = 0;
+	// if (!empty($items) && is_array($items)) {
+	// 	foreach ($items as $it) {
+	// 		$totalSumInsured += (float) ($it['sum_insured'] ?? 0);
+	// 	}
+	// }
+	?>
+
+	<!-- HEADER LOGO -->
+	<div class="company-line">
+		<?php if ($this->session->userdata('icon')): ?>
+			<img src="<?= $this->session->userdata('icon') ?>" alt="Bina Dana Sejahtera" style="height: 60px; margin-bottom: 4px;">
+		<?php else: ?>
+			<div class="company-name">BINA DANA SEJAHTERA (BDS)</div>
+		<?php endif; ?>
+	</div>
+
+	<!-- KEPADA CLIENT -->
+	<div class="to-block">
+		<div class="to-label">To:</div>
+		<div class="to-name"><?= htmlspecialchars($invoice['client_name']) ?></div>
+		<?php if (!empty($invoice['client_address'])): ?>
+			<div class="to-address"><?= nl2br(htmlspecialchars($invoice['client_address'])) ?></div>
+		<?php endif; ?>
+	</div>
+
+	<!-- META DATES -->
+	<table class="meta-right-table">
 		<tr>
-			<td style="width: 50%; vertical-align: top;">
-				<?php if (!empty($logo_base64)): ?>
-					<img src="<?= $logo_base64 ?>" style="height: 40px; margin-bottom: 5px;" alt="Logo Kantor">
+			<td></td>
+			<td class="meta-label text-end">Print Date :</td>
+			<td class="text-end" style="width: 120px;"><?= date('d F Y') ?></td>
+		</tr>
+		<tr>
+			<td></td>
+			<td class="meta-label text-end">Invoice Date :</td>
+			<td class="text-end"><?= date('d F Y', strtotime($invoice['invoice_date'])) ?></td>
+		</tr>
+	</table>
+
+	<!-- JUDUL INVOICE -->
+	<div class="title-box">
+		<div class="main-title">Invoice No. <?= htmlspecialchars($invoice['invoice_no']) ?></div>
+		<?php if ($totalTermsCount > 1): ?>
+			<div class="sub-title">Installment <?= $currTerm ?>/<?= $totalTermsCount ?></div>
+		<?php endif; ?>
+	</div>
+
+	<div class="intro-text">
+		Kami sampaikan bahwa jaminan asuransi telah diatur sesuai dengan instruksi Bapak/Ibu. Mohon segera melakukan
+		pembayaran premi sebagaimana tercantum di bawah ini untuk memastikan kelangsungan jaminan. Kelalaian dalam
+		pemenuhan kewajiban ini dapat mengakibatkan polis asuransi menjadi tidak berlaku.
+	</div>
+
+	<!-- RINGKASAN INFORMASI PENAGIHAN -->
+	<table class="info-table">
+		<tr>
+			<td class="info-label">Type of Cover</td>
+			<td class="info-colon">:</td>
+			<td class="info-value"><strong><?= htmlspecialchars($invoice['type_of_cover']) ?></strong></td>
+		</tr>
+		<tr>
+			<td class="info-label">Insurer</td>
+			<td class="info-colon">:</td>
+			<td class="info-value">
+				<?php if (!empty($insurers) && count($insurers) > 1): ?>
+					<ol style="margin: 0; padding-left: 15px;">
+						<?php foreach ($insurers as $ins): ?>
+							<li>
+								<strong><?= htmlspecialchars($ins['insurer_name']) ?></strong>
+								(<?= ucfirst($ins['type']) ?> - <?= number_format($ins['share_percentage'], 4, ',', '.') ?>%)
+							</li>
+						<?php endforeach; ?>
+					</ol>
 				<?php else: ?>
-					<p class="header-title">BDS BROKERAGE SYSTEM</p>
+					<?= htmlspecialchars($invoice['insurer_name']) ?>, as a Leader 100%
 				<?php endif; ?>
-				<br><span class="text-muted">Divisi Finansial & Tagihan Pialang Asuransi</span>
-			</td>
-			<td style="width: 50%; text-align: right; vertical-align: top;">
-				<div style="margin-bottom: 4px;"><span class="badge-status">NOTA PENAGIHAN RESMI (INVOICE)</span></div>
-				<span class="text-muted">
-					<strong>No. Invoice:</strong> <?= htmlspecialchars($invoice['invoice_no']) ?><br>
-					<strong>Tanggal Cetak:</strong> <?= date('d M Y', strtotime($invoice['invoice_date'])) ?><br>
-					<strong class="text-red">Jatuh Tempo:</strong> <?= date('d M Y', strtotime($invoice['due_date'])) ?>
-				</span>
 			</td>
 		</tr>
-	</table>
 
-	<hr style="border: none; border-top: 1px solid #e5e7eb; margin-bottom: 20px;">
-
-	<table class="meta-table">
 		<tr>
-			<td style="width: 50%; vertical-align: top; padding-right: 15px;">
-				<div class="section-title">Ditagihkan Kepada (Debitur Klien)</div>
-				<div class="fw-bold" style="font-size: 12px; margin-bottom: 2px;"><?= htmlspecialchars($invoice['client_name']) ?></div>
-				<div class="text-muted" style="line-height: 1.4;">
-					<strong>Alamat Legal Penagihan:</strong><br>
-					<?= nl2br(htmlspecialchars($invoice['client_address'])) ?>
-				</div>
-			</td>
+			<td class="info-label">Insured Name</td>
+			<td class="info-colon">:</td>
+			<td class="info-value"><?= htmlspecialchars($invoice['client_name']) ?></td>
+		</tr>
+		<?php if (!empty($invoice['insured_name_qq'])): ?>
+			<tr>
+				<td class="info-label">QQ / Insured Name</td>
+				<td class="info-colon">:</td>
+				<td class="info-value"><?= htmlspecialchars($invoice['insured_name_qq']) ?></td>
+			</tr>
+		<?php endif; ?>
 
-			<td style="width: 50%; vertical-align: top;">
-				<div class="section-title">Keterangan Jaminan Risiko Polis</div>
-				<table style="width: 100%; font-size: 11px;">
-					<tr>
-						<td style="width: 35%; color: #666; padding: 2px 0;">Maskapai Asuransi</td>
-						<td style="width: 5%; color: #666;">:</td>
-						<td style="font-weight: bold; text-transform: uppercase;"><?= htmlspecialchars($invoice['insurer_name']) ?></td>
-					</tr>
-					<tr>
-						<td style="color: #666; padding: 2px 0;">Jenis Jaminan</td>
-						<td style="color: #666;">:</td>
-						<td class="text-blue fw-bold" style="text-transform: uppercase;"><?= htmlspecialchars($invoice['type_of_cover']) ?></td>
-					</tr>
-					<tr>
-						<td style="color: #666; padding: 2px 0;">Masa Jaminan</td>
-						<td style="color: #666;">:</td>
-						<td><?= date('d M Y', strtotime($invoice['period_start'])) ?> s/d <?= date('d M Y', strtotime($invoice['period_end'])) ?></td>
-					</tr>
-				</table>
+		<?php if (!empty($invoice['insured_address_qq'])): ?>
+			<tr>
+				<td class="info-label">QQ Address</td>
+				<td class="info-colon">:</td>
+				<td class="info-value"><?= nl2br(htmlspecialchars($invoice['insured_address_qq'])) ?></td>
+			</tr>
+		<?php endif; ?>
+
+		<tr>
+			<td class="info-label">Policy No</td>
+			<td class="info-colon">:</td>
+			<td class="info-value"><?= ($invoice['policy_no']) ? htmlspecialchars($invoice['policy_no']) : htmlspecialchars($invoice['cover_note_no']) ?></td>
+		</tr>
+		<tr>
+			<td class="info-label">Interest Insured</td>
+			<td class="info-colon">:</td>
+			<td class="info-value">
+				<?php if ($itemCount > 1): ?>
+					<strong>AS ATTACHED SCHEDULE</strong> <span style="font-size: 9pt; color: #555;">(Rincian <?= $itemCount ?> objek terlampir)</span>
+				<?php else: ?>
+					<?= htmlspecialchars($invoice['interest_insured'] ?? 'ATTACHED') ?>
+				<?php endif; ?>
 			</td>
+		</tr>
+		<tr>
+			<td class="info-label">Period of Insurance</td>
+			<td class="info-colon">:</td>
+			<td class="info-value">
+				<?= date('d M Y', strtotime($invoice['period_start'])) ?> - <?= date('d M Y', strtotime($invoice['period_end'])) ?>
+			</td>
+		</tr>
+		<tr>
+			<td class="info-label">Sum Insured</td>
+			<td class="info-colon">:</td>
+			<td class="info-value">
+				<strong><?= $curr ?> <?= number_format($totalSumInsured, 2, ',', '.') ?></strong>
+			</td>
+		</tr>
+		<?php if ($itemCount == 1 && !empty($invoice['risk_location'])): ?>
+			<tr>
+				<td class="info-label">Risk Location</td>
+				<td class="info-colon">:</td>
+				<td class="info-value"><?= htmlspecialchars($invoice['risk_location']) ?></td>
+			</tr>
+		<?php endif; ?>
+		<tr>
+			<td class="info-label">Premium</td>
+			<td class="info-colon">:</td>
+			<td class="info-value"><?= $curr ?> <?= number_format($invoice['total_premium_gross'], 2, ',', '.') ?></td>
+		</tr>
+		<?php if (!empty($invoice['discount_nominal']) && $invoice['discount_nominal'] > 0): ?>
+			<tr>
+				<td class="info-label">Discount</td>
+				<td class="info-colon">:</td>
+				<td class="info-value">- <?= $curr ?> <?= number_format($invoice['discount_nominal'], 2, ',', '.') ?></td>
+			</tr>
+		<?php endif; ?>
+		<tr>
+			<td class="info-label">Policy Cost</td>
+			<td class="info-colon">:</td>
+			<td class="info-value"><?= $curr ?> <?= number_format($invoice['policy_cost'], 2, ',', '.') ?></td>
+		</tr>
+		<tr>
+			<td class="info-label">Stamp Duty</td>
+			<td class="info-colon">:</td>
+			<td class="info-value"><?= $curr ?> <?= number_format($invoice['stamp_duty'], 2, ',', '.') ?></td>
+		</tr>
+		<tr>
+			<td class="info-label">Payment Method</td>
+			<td class="info-colon">:</td>
+			<td class="info-value"><?= strtoupper(htmlspecialchars($invoice['payment_method'] ?? 'TEMPO')) ?> <?= ($invoice['payment_method'] == 'installment') ? $x_installment . 'X' : '' ?></td>
+		</tr>
+		<tr style="font-weight: bold; background-color: #f9fafb;">
+			<td class="info-label" style="padding: 4px 0;">Total Bill (Term <?= $currTerm ?>)</td>
+			<td class="info-colon" style="padding: 4px 0;">:</td>
+			<td class="info-value" style="padding: 4px 0; color: #1e3a5f; font-size: 11pt;"><?= $curr ?> <?= number_format($invoice['total_amount'], 2, ',', '.') ?></td>
+		</tr>
+		<tr>
+			<td class="info-label">Due Date</td>
+			<td class="info-colon">:</td>
+			<td class="info-value"><strong style="color: #b91c1c;"><?= date('d F Y', strtotime($invoice['due_date'])) ?></strong></td>
 		</tr>
 	</table>
 
-	<div class="section-title">Breakdown Distribusi Hak Finansial Premi</div>
-	<table class="items-table">
-		<thead>
-			<tr>
-				<th class="text-center" style="width: 8%;">No</th>
-				<th style="width: 62%;">Deskripsi Komponen Tagihan Keuangan</th>
-				<th class="text-end" style="width: 30%;">Jumlah Nominal (IDR)</th>
-			</tr>
-		</thead>
-		<tbody>
-			<tr>
-				<td class="text-center" style="color:#666;">1</td>
-				<td><strong>Biaya Premi Pokok Jaminan Asuransi (Gross Premium)</strong></td>
-				<td class="text-end">IDR <?= number_format($invoice['total_premium_gross'], 2, ',', '.') ?></td>
-			</tr>
-			<?php if ($invoice['discount_nominal'] > 0): ?>
-				<tr style="color: #ea580c;">
-					<td class="text-center">2</td>
-					<td><strong>Potongan Diskon Komersial Pialang Asuransi</strong></td>
-					<td class="text-end">- IDR <?= number_format($invoice['discount_nominal'], 2, ',', '.') ?></td>
+	<!-- TABEL TERMIN BILA ADA -->
+	<?php if (!empty($show_installments) && !empty($all_installments) && count($all_installments) > 1): ?>
+		<table class="installment-table">
+			<thead>
+				<tr>
+					<th class="text-center" style="width: 15%;">Termin</th>
+					<th class="text-center" style="width: 25%;">Alokasi (%)</th>
+					<th class="text-center" style="width: 30%;">Due Date</th>
+					<th class="text-center" style="width: 30%;">Nominal (IDR)</th>
 				</tr>
-			<?php endif; ?>
-			<tr>
-				<td class="text-center" style="color:#666;"><?= $invoice['discount_nominal'] > 0 ? '3' : '2' ?></td>
-				<td><strong>Biaya Cetak Buku Polis & Administrasi Kantor</strong></td>
-				<td class="text-end">IDR <?= number_format($invoice['policy_cost'], 2, ',', '.') ?></td>
-			</tr>
-			<tr>
-				<td class="text-center" style="color:#666;"><?= $invoice['discount_nominal'] > 0 ? '4' : '3' ?></td>
-				<td><strong>Bea Meterai Perjanjian Hukum Negara Resmi (Stamp Duty)</strong></td>
-				<td class="text-end">IDR <?= number_format($invoice['stamp_duty'], 2, ',', '.') ?></td>
-			</tr>
-			<tr class="grand-total-row">
-				<td colspan="2" class="text-end" style="padding: 10px;">TOTAL TAGIHAN BERSIH (NET PREMIUM DUE) :</td>
-				<td class="text-end" style="padding: 10px;">IDR <?= number_format($invoice['total_amount'], 2, ',', '.') ?></td>
-			</tr>
-		</tbody>
-	</table>
+			</thead>
+			<tbody>
+				<?php foreach ($all_installments as $inst): ?>
+					<tr style="<?= $inst['term_number'] == $currTerm ? 'background-color: #eef2f7; font-weight: bold;' : '' ?>">
+						<td class="text-center">Ke-<?= htmlspecialchars($inst['term_number']) ?> <?= $inst['term_number'] == $currTerm ? '(Current)' : '' ?></td>
+						<td class="text-center"><?= number_format($inst['percentage'], 2, ',', '.') ?> %</td>
+						<td class="text-center"><?= date('d M Y', strtotime($inst['due_date'])) ?></td>
+						<td class="text-end"><?= $curr ?> <?= number_format($inst['amount'], 2, ',', '.') ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+	<?php endif; ?>
 
-	<table style="width: 100%; margin-top: 15px;">
-		<tr>
-			<td style="width: 55%; vertical-align: top; padding-right: 15px; font-size: 9px; color: #666; line-height: 1.4;">
-				<strong>Klausul Ketentuan Pembayaran CBC:</strong><br>
-				Pembayaran premi resmi wajib disetor tunai atau transfer penuh sebelum tanggal batas akhir jatuh tempo penagihan (CBC). Kegagalan pelunasan hak keuangan berakibat pada pembatalan jaminan asuransi sepihak oleh maskapai perasuransian terkait.
-			</td>
-			<td style="width: 45%; vertical-align: top;">
-				<div class="bank-box">
-					<strong>Informasi Rekening Bank Kantor Pusat:</strong><br>
-					Bank Mandiri Kantor Cabang Jakarta Pusat<br>
-					<strong>No. Rekening:</strong> 123-00-9988776-5<br>
-					<strong>Atas Nama:</strong> PT BDS PIALANG ASURANSI INDONESIA
-				</div>
-			</td>
-		</tr>
-	</table>
+	<div class="due-note">
+		Please pay only the amount due on our account to keep the insurance policies in force and valid throughout
+		the Agreement Period.
+	</div>
+
+	<!-- INFORMASI REKENING BANK -->
+	<div style="margin-top: 10px;">
+		<table class="bank-table">
+			<tr>
+				<td class="bank-label">Account Name</td>
+				<td class="bank-colon">:</td>
+				<td class="bank-value"><strong>PT. Bina Dana Sejahtera</strong></td>
+			</tr>
+			<tr>
+				<td class="bank-label">Bank Accounts</td>
+				<td class="bank-colon">:</td>
+				<td class="bank-value">
+					<?php if (!empty($active_banks)): ?>
+						<?php foreach ($active_banks as $b): ?>
+							<?= htmlspecialchars($b['currency']) ?> - <?= htmlspecialchars($b['bank_name']) ?> - A/C No: <strong><?= htmlspecialchars($b['account_number']) ?></strong><br>
+						<?php endforeach; ?>
+					<?php else: ?>
+						IDR - Bank Mandiri - A/C No: 1660005497466
+					<?php endif; ?>
+				</td>
+			</tr>
+		</table>
+	</div>
+
+	<!-- TANDA TANGAN -->
+	<div class="signature-block">
+		<div>Signed for and behalf of :</div>
+		<div><strong>PT. Bina Dana Sejahtera Pialang Asuransi dan Konsultan</strong></div>
+		<div class="signature-line">&nbsp;</div>
+	</div>
+
+	<div class="copy-block">
+		Copy : Finance Division<br>
+		&nbsp;&nbsp;&nbsp;&nbsp;: Tax Unit<br>
+		&nbsp;&nbsp;&nbsp;&nbsp;: Files
+	</div>
+
+	<div class="footer-note">
+		Pembayaran premi resmi wajib disetor tunai atau transfer penuh sebelum tanggal batas akhir jatuh tempo penagihan (CBC).
+		Kegagalan pelunasan hak keuangan berakibat pada pembatalan jaminan asuransi sepihak oleh pihak perasuransian terkait.
+	</div>
+
+	<!-- 📌 TABEL LAMPIRAN RANGKAIAN ASET (DITAMPILKAN PADA HALAMAN BARU BILA ITEM > 1) -->
+	<?php if ($itemCount > 1): ?>
+		<div class="page-break"></div>
+
+		<div class="attachment-header">
+			<div class="attachment-title">ATTACHMENT: SCHEDULE OF RISKS &amp; LOCATIONS</div>
+			<div class="attachment-subtitle">Invoice No: <strong><?= htmlspecialchars($invoice['invoice_no']) ?></strong> | Client: <strong><?= htmlspecialchars($invoice['client_name']) ?></strong></div>
+		</div>
+
+		<table class="items-table">
+			<thead>
+				<tr>
+					<th style="width: 5%;" class="text-center">No</th>
+					<th style="width: 10%;" class="text-center">Code</th>
+					<th style="width: 35%;">Interest Insured &amp; Risk Location</th>
+					<th style="width: 20%;" class="text-end">Sum Insured (<?= $curr ?>)</th>
+					<th style="width: 10%;" class="text-center">Rate</th>
+					<th style="width: 20%;" class="text-end">Premium (<?= $curr ?>)</th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php $no = 1;
+				foreach ($items as $item): ?>
+					<tr>
+						<td class="text-center"><?= $no++ ?></td>
+						<td class="text-center"><strong><?= htmlspecialchars($item['occupancy_code']) ?></strong></td>
+						<td>
+							<strong><?= htmlspecialchars($item['interest_insured']) ?></strong><br>
+							<span style="color: #555; font-size: 8.5pt;"><?= nl2br(htmlspecialchars($item['risk_location'])) ?></span>
+						</td>
+						<td class="text-end"><?= number_format($item['sum_insured'], 2, ',', '.') ?></td>
+						<td class="text-center"><?= number_format($item['rate_percentage'], 4, ',', '.') ?>%</td>
+						<td class="text-end"><?= number_format($item['premium_amount'], 2, ',', '.') ?></td>
+					</tr>
+				<?php endforeach; ?>
+				<tr class="total-row">
+					<td colspan="3" class="text-end">TOTAL ACCUMULATION</td>
+					<td class="text-end"><?= number_format($totalSumInsured, 2, ',', '.') ?></td>
+					<td></td>
+					<td class="text-end"><?= number_format($totalPremiumGross, 2, ',', '.') ?></td>
+				</tr>
+			</tbody>
+		</table>
+	<?php endif; ?>
 
 </body>
 

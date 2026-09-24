@@ -30,23 +30,23 @@
 			if (!isset($insurers_list)) {
 				$insurers_list = $this->db->get_where('insurers', ['is_active' => 1])->result_array();
 			}
+			$curr = htmlspecialchars($placing['currency'] ?? 'IDR');
 			?>
 
 			<form action="<?= base_url('asuransi/quotation/store') ?>" method="POST" id="form-quotation">
 				<input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
 				<input type="hidden" name="client_id" value="<?= $placing['client_id'] ?>">
 				<input type="hidden" name="placing_slip_id" value="<?= $placing['id'] ?>">
-
 				<input type="hidden" name="type_of_cover" value="<?= $placing['type_of_cover'] ?>">
 
 				<div class="row">
-					<!-- LEFT COLUMN: FORMS AND TABLES -->
 					<div class="col-md-8">
 
 						<!-- CARD 1: REFERENCE -->
 						<div class="card shadow mb-4">
-							<div class="card-header">
-								<strong class="card-title">Rujukan Berkas Placing Slip</strong>
+							<div class="card-header justify-content-between d-flex align-items-center">
+								<strong class="card-title m-0">Rujukan Berkas Placing Slip</strong>
+								<span class="badge bg-blue text-white font-weight-bold">Currency: <?= $curr ?></span>
 							</div>
 							<div class="card-body">
 								<div class="row">
@@ -57,13 +57,22 @@
 										</div>
 										<div class="form-group mb-3">
 											<label class="text-muted small mb-1 d-block">Nama Klien / Tertanggung</label>
-											<span class="font-weight-bold text-dark"><?= $placing['client_name'] ?> <?= !empty($placing['insured_name_qq']) ? '(QQ. ' . $placing['insured_name_qq'] . ')' : '' ?></span>
+											<span class="font-weight-bold text-dark"><?= $placing['client_name'] ?></span>
+											<?php if (!empty($placing['insured_name_qq'])): ?>
+												<div class="small text-warning font-weight-bold mt-1">QQ: <?= $placing['insured_name_qq'] ?></div>
+											<?php endif; ?>
+											<?php if (!empty($placing['insured_address_qq'])): ?>
+												<div class="small text-muted">Alamat QQ: <?= nl2br($placing['insured_address_qq']) ?></div>
+											<?php endif; ?>
 										</div>
 									</div>
 									<div class="col-md-6">
 										<div class="form-group mb-3">
 											<label class="text-muted small mb-1 d-block">Jenis Penutupan (Type of Cover)</label>
 											<span class="font-weight-bold text-dark"><?= $placing['type_of_cover'] ?></span>
+											<?php if (!empty($placing['extended_type_of_cover'])): ?>
+												<div class="small text-info font-weight-bold">Perluasan: <?= $placing['extended_type_of_cover'] ?></div>
+											<?php endif; ?>
 										</div>
 										<div class="form-group mb-3">
 											<label class="text-muted small mb-1 d-block font-weight-bold text-purple">Tentukan Periode Pertanggungan</label>
@@ -86,7 +95,7 @@
 						<!-- CARD 2: COMPLIANCE OJK -->
 						<div class="card shadow mb-4">
 							<div class="card-header">
-								<strong class="card-title">Matriks Kepatuhan Batas Tarif Premi OJK</strong>
+								<strong class="card-title">Matriks Suku Premi / Rate Penawaran</strong>
 							</div>
 							<div class="card-body p-0">
 								<div class="table-responsive">
@@ -94,12 +103,16 @@
 										<thead class="thead-light">
 											<tr>
 												<th>Okupasi / Risiko</th>
-												<th width="180" class="text-right">Sum Insured (IDR)</th>
+												<th width="180" class="text-right">Sum Insured (<?= $curr ?>)</th>
 												<th width="120" class="text-center">Suku Rate (%)</th>
 												<th width="110" class="text-center">Batas OJK</th>
 											</tr>
 										</thead>
 										<tbody>
+											<?php
+											$typeOfCoverUpper = strtoupper($placing['type_of_cover'] ?? '');
+											$isFireProduct    = (strpos($typeOfCoverUpper, 'FIRE') !== false || strpos($typeOfCoverUpper, 'PROPERTY') !== false || strpos($typeOfCoverUpper, 'PAR') !== false);
+											?>
 											<?php foreach ($items as $idx => $item): ?>
 												<tr class="compliance-row">
 													<td>
@@ -122,8 +135,12 @@
 														<div class="text-danger font-weight-bold mt-1 error-msg-ojk" id="err-<?= $idx ?>" style="font-size: 11px; display:none;"></div>
 													</td>
 													<td class="text-center align-middle font-monospace small text-muted">
-														<span class="text-danger"><?= number_format($item['min_limit'], 4, ',', '.') ?>%</span><br>s/d<br>
-														<span class="text-danger"><?= number_format($item['max_limit'], 4, ',', '.') ?>%</span>
+														<?php if ($isFireProduct): ?>
+															<span class="text-danger"><?= number_format((float)$item['min_limit'], 2, ',', '.') ?>%</span><br>s/d<br>
+															<span class="text-danger"><?= number_format((float)$item['max_limit'], 2, ',', '.') ?>%</span>
+														<?php else: ?>
+															<span class="badge bg-blue-lt text-blue font-weight-bold">Bebas</span>
+														<?php endif; ?>
 													</td>
 												</tr>
 											<?php endforeach; ?>
@@ -160,7 +177,6 @@
 									</div>
 								</div>
 
-								<!-- TINYDASH INSTALLMENT PANEL -->
 								<div id="panel-installment" class="border p-3 rounded bg-light" style="display: none;">
 									<div class="d-flex align-items-center justify-content-between mb-2">
 										<strong class="small text-muted text-uppercase">Matriks Jadwal Penagihan Termin</strong>
@@ -172,7 +188,7 @@
 												<tr>
 													<th width="40" class="text-center">#</th>
 													<th width="100" class="text-center">Alokasi (%)</th>
-													<th class="text-right">Nominal Cicilan (IDR)</th>
+													<th class="text-right">Nominal Cicilan (<?= $curr ?>)</th>
 													<th width="160">Jatuh Tempo</th>
 													<th width="40" class="text-center">Hapus</th>
 												</tr>
@@ -181,7 +197,7 @@
 												<tr>
 													<td class="text-center wrapper-index font-weight-bold text-primary align-middle">1</td>
 													<td><input type="number" name="installments[0][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" placeholder="100" min="1" max="100" value="100" required></td>
-													<td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display">IDR 0,00</td>
+													<td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display"><?= $curr ?> 0,00</td>
 													<td><input type="date" name="installments[0][due_date]" class="form-control form-control-sm font-monospace" value="<?= date('Y-m-d') ?>" required></td>
 													<td class="text-center text-muted align-middle">—</td>
 												</tr>
@@ -189,7 +205,7 @@
 											<tfoot>
 												<tr class="bg-light font-weight-bold">
 													<td class="text-right align-middle" colspan="2">TOTAL ALOKASI: <span id="txt-total-pct" class="text-primary">100%</span></td>
-													<td class="text-right font-monospace text-primary align-middle" id="txt-total-nominal-terms" colspan="2">IDR 0,00</td>
+													<td class="text-right font-monospace text-primary align-middle" id="txt-total-nominal-terms" colspan="2"><?= $curr ?> 0,00</td>
 													<td></td>
 												</tr>
 											</tfoot>
@@ -202,10 +218,10 @@
 							</div>
 						</div>
 
-						<!-- CARD 4: ASURANSI SINDIKASI (SEKARANG BERDIRI SENDIRI DI COL-8) -->
+						<!-- CARD 4: ASURANSI SINDIKASI -->
 						<div id="panel-first-class-sindikasi" class="card shadow mb-4" style="display: none;">
 							<div class="card-header d-flex align-items-center justify-content-between">
-								<strong class="card-title text-primary m-0">Co-Insurance</strong>
+								<strong class="card-title text-primary m-0">Co-Insurance / Asuransi Sindikasi</strong>
 								<button type="button" id="btn-add-insurer-row" class="btn btn-sm btn-outline-primary font-weight-bold">+ Tambah Anggota Sindikasi</button>
 							</div>
 							<div class="card-body p-0">
@@ -254,13 +270,21 @@
 								Total Akumulasi Share: 100.00%
 							</div>
 						</div>
+						<div class="card">
+							<div class="card-header">
+								<h5 class="card-title">Daftar Klausul Perluasan & Syarat Khusus (Clauses & Extensions)</h5>
+							</div>
+							<div class="card-body">
+								<textarea class="ckeditor" id="clauses_extensions" name="clauses_extensions" placeholder="Masukkan draf klausul atau syarat khusus (misal: Flexas Clause, RSMDCC, Earthquake Clause, dll.)"><?= $placing['clauses_extensions'] ?></textarea>
+								<small class="text-muted">Dapat berupa poin-poin klausul bebas yang nantinya bisa disempurnakan lagi saat hendak mencetak PDF resmi.</small>
+							</div>
+						</div>
 					</div>
 
-					<!-- RIGHT COLUMN: CALCULATION PANEL -->
 					<div class="col-md-4">
 						<div class="card shadow border-dark mb-4">
 							<div class="card-header bg-dark text-white">
-								<strong class="card-title text-white">Ringkasan Invoice Bill</strong>
+								<strong class="card-title text-white">Ringkasan Invoice Bill (<?= $curr ?>)</strong>
 							</div>
 							<div class="card-body">
 								<div class="form-group mb-3 pb-2 border-bottom">
@@ -272,7 +296,7 @@
 								<div class="form-group mb-2">
 									<label class="small text-muted font-weight-bold">Suku Komisi Pialang / Brokerage Fee (%)</label>
 									<div class="input-group input-group-sm">
-										<input type="number" name="brokerage_fee_percentage" id="brokerage-fee-pct" class="form-control text-right font-monospace font-weight-bold text-success" value="20.00" step="0.01" min="0" max="100" required>
+										<input type="number" name="brokerage_fee_percentage" id="brokerage-fee-pct" class="form-control text-right font-monospace font-weight-bold text-success" value="<?= $placing['brokerage_fee_percentage'] ?>" step="0.01" min="0" max="100" required>
 										<div class="input-group-append"><span class="input-group-text">%</span></div>
 									</div>
 								</div>
@@ -281,7 +305,7 @@
 									<label class="small text-muted font-weight-bold">Brokerage Discount Hak Klien</label>
 									<div class="btn-group btn-group-sm btn-block mb-2" role="group">
 										<button type="button" class="btn btn-outline-primary active discount-mode-btn" data-mode="percentage">% Persentase</button>
-										<button type="button" class="btn btn-outline-primary discount-mode-btn" data-mode="nominal">Rp Nominal</button>
+										<button type="button" class="btn btn-outline-primary discount-mode-btn" data-mode="nominal"><?= $curr ?> Nominal</button>
 									</div>
 
 									<div id="wrap-discount-pct">
@@ -293,63 +317,83 @@
 
 									<div id="wrap-discount-nominal" style="display:none;">
 										<div class="input-group input-group-sm">
-											<div class="input-group-prepend"><span class="input-group-text">Rp</span></div>
+											<div class="input-group-prepend"><span class="input-group-text"><?= $curr ?></span></div>
 											<input type="text" id="discount-nominal" class="form-control text-right font-monospace font-weight-bold calc-trigger" placeholder="0" value="0">
 										</div>
 									</div>
 									<div class="alert alert-danger mt-1 py-1 px-2" id="warn-discount-capped" style="display:none; font-size:11px;">
-										Nominal diskon melebihi Gross Premium. Submit dikunci sampai diperbaiki.
+										Nominal diskon melebihi Gross Premium. Submit dikunci.
 									</div>
 								</div>
 
-								<!-- INI YANG DIKIRIM KE BACKEND, BUKAN discount_percentage MENTAH -->
 								<input type="hidden" name="discount_mode" id="discount-mode-hidden" value="percentage">
 								<input type="hidden" name="discount_nominal" id="discount-nominal-hidden" value="0">
 								<input type="hidden" name="discount_percentage" id="discount-pct-hidden" value="0">
 
 								<div class="form-group mb-3">
-									<div class="custom-control custom-switch">
-										<input type="checkbox" class="custom-control-input" name="is_discount_cuts_brokerage" id="is-discount-cuts-brokerage" value="1">
-										<label class="custom-control-label font-weight-bold text-purple small" for="is-discount-cuts-brokerage">Potong dari Brokerage Fee (Komisi Kita)</label>
+									<div class="row">
+										<div class="col-6">
+											<div class="custom-control custom-switch">
+												<input type="checkbox" class="custom-control-input" name="is_discount_cuts_brokerage" id="is-discount-cuts-brokerage" value="1">
+												<label class="custom-control-label font-weight-bold text-purple small" for="is-discount-cuts-brokerage">Disc. Asuransi</label>
+											</div>
+										</div>
+										<div class="col-6">
+											<div class="custom-control custom-switch">
+												<input type="checkbox" class="custom-control-input" name="is_pph" id="is-pph" value="1">
+												<label class="custom-control-label font-weight-bold text-purple small" for="is-pph">Include Pajak</label>
+											</div>
+										</div>
 									</div>
 								</div>
 
 								<div class="form-group mb-2">
 									<label class="small text-muted mb-1 font-weight-bold">Biaya Polis (Policy Cost)</label>
-									<input type="text" name="policy_cost" id="policy-cost" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" value="50.000" required>
+									<input type="text" name="policy_cost" id="policy-cost" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" placeholder="0" required>
 								</div>
 								<div class="form-group mb-3">
 									<label class="small text-muted mb-1 font-weight-bold">Meterai (Stamp Duty)</label>
-									<input type="text" name="stamp_duty" id="stamp-duty" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" value="10.000" required>
+									<input type="text" name="stamp_duty" id="stamp-duty" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" placeholder="0" required>
 								</div>
 
 								<hr class="my-3">
 
 								<table class="table table-sm table-borderless font-monospace small text-dark mb-0">
 									<tr>
-										<td class="text-muted text-uppercase">Total TSI Asset:</td>
-										<td class="text-right font-weight-bold" id="txt-tsi">IDR 0,00</td>
+										<td class="text-muted text-uppercase">Total Sum Insured:</td>
+										<td class="text-right font-weight-bold" id="txt-tsi"><?= $curr ?> 0,00</td>
 									</tr>
 									<tr>
-										<td class="text-muted text-uppercase">Gross Premium OJK:</td>
-										<td class="text-right font-weight-bold" id="txt-gross">IDR 0,00</td>
+										<td class="text-muted text-uppercase">Gross Premium:</td>
+										<td class="text-right font-weight-bold" id="txt-gross"><?= $curr ?> 0,00</td>
 									</tr>
 									<tr>
 										<td class="text-danger text-uppercase font-weight-bold">Discount Klien:</td>
-										<td class="text-right font-weight-bold text-danger" id="txt-discount">- IDR 0,00</td>
+										<td class="text-right font-weight-bold text-danger" id="txt-discount">- <?= $curr ?> 0,00</td>
 									</tr>
 									<tr class="border-top">
 										<td class="text-muted text-uppercase small font-weight-bold">Gross Brokerage:</td>
-										<td class="text-right font-weight-bold text-success" id="txt-brokerage-gross">IDR 0,00</td>
+										<td class="text-right font-weight-bold text-success" id="txt-brokerage-gross"><?= $curr ?> 0,00</td>
 									</tr>
-
 									<tr>
 										<td class="text-muted text-uppercase small font-weight-bold">Net Brokerage:</td>
-										<td class="text-right font-weight-bold text-purple" id="txt-brokerage-net">IDR 0,00</td>
+										<td class="text-right font-weight-bold text-purple" id="txt-brokerage-net"><?= $curr ?> 0,00</td>
 									</tr>
 									<tr class="border-top table-primary font-weight-bold" style="font-size: 115%;">
 										<td class="p-2 text-primary">GRAND TOTAL BILL:</td>
-										<td class="p-2 text-right text-primary h4 mb-0" id="txt-grand-total">IDR 0,00</td>
+										<td class="p-2 text-right text-primary h4 mb-0" id="txt-grand-total"><?= $curr ?> 0,00</td>
+									</tr>
+									<tr>
+										<td class="text-muted text-uppercase small font-weight-bold">PPH:</td>
+										<td class="text-right font-weight-bold text-purple" id="txt-pph"><?= $curr ?> 0,00</td>
+									</tr>
+									<tr>
+										<td class="text-muted text-uppercase small font-weight-bold">PPN:</td>
+										<td class="text-right font-weight-bold text-purple" id="txt-ppn"><?= $curr ?> 0,00</td>
+									</tr>
+									<tr class="border-top table-warning font-weight-bold" style="font-size: 115%;">
+										<td class="p-2 text-warning">HUTANG PREMI:</td>
+										<td class="p-2 text-right text-warning h4 mb-0" id="txt-hutang-premi"><?= $curr ?> 0,00</td>
 									</tr>
 								</table>
 							</div>
@@ -372,8 +416,37 @@
 		let termIndex = 1;
 		let insurerIndex = 1;
 		let discountMode = 'percentage';
-		let lastTotalPremiumGross = 0; // [BARU] state mode diskon aktif
+		let lastTotalPremiumGross = 0;
+		const currencyCode = <?= json_encode($curr) ?>;
+		const isFireProduct = <?= json_encode($isFireProduct) ?>;
+
 		const masterInsurersRaw = `<?php foreach ($insurers_list as $ins): ?><?php if (strtoupper($ins['name']) !== 'FIRST CLASS INSURANCE'): ?><option value="<?= $ins['id'] ?>"><?= htmlspecialchars($ins['name']) ?></option><?php endif; ?><?php endforeach; ?>`;
+
+		function autoCalculateSindikasiShare() {
+			let totalMemberShare = 0;
+			$('#wrapper-sindikasi-rows tr').each(function() {
+				let type = $(this).find('select[name$="[type]"]').val();
+				let shareVal = parseFloat($(this).find('.insurer-share-pct').val()) || 0;
+				if (type === 'member') {
+					totalMemberShare += shareVal;
+				}
+			});
+
+			let leadShareFinal = 100 - totalMemberShare;
+			if (leadShareFinal < 0) leadShareFinal = 0;
+
+			$('#wrapper-sindikasi-rows tr').first().find('.insurer-share-pct').val(leadShareFinal.toFixed(2));
+			validateAndLockSystem();
+		}
+
+		$(document).on('input keyup change', '.insurer-share-pct', function() {
+			let rowType = $(this).closest('tr').find('select[name$="[type]"]').val();
+			if (rowType === 'member') {
+				autoCalculateSindikasiShare();
+			} else {
+				validateAndLockSystem();
+			}
+		});
 
 		function checkAndCalculateRow(element) {
 			let idx = element.data('index');
@@ -383,9 +456,8 @@
 
 			let minLimit = parseFloat(row.find('.limit-min').val()) || 0;
 			let maxLimit = parseFloat(row.find('.limit-max').val()) || 0;
-			let sumInsured = parseFloat(row.find('.sum-insured-raw').val()) || 0;
 
-			if (rateInput > 0 && (rateInput < minLimit || rateInput > maxLimit)) {
+			if (isFireProduct && rateInput > 0 && (rateInput < minLimit || rateInput > maxLimit)) {
 				row.addClass('table-danger');
 				errMsg.html('Batas OJK Melanggar!').show();
 			} else {
@@ -395,7 +467,13 @@
 			validateAndLockSystem();
 		}
 
-		// CORE MATHEMATICS CALCULATOR
+		function parseInputValue(valStr) {
+			if (!valStr) return 0;
+			// Hapus semua karakter selain angka
+			let clean = valStr.toString().replace(/[^0-9]/g, '');
+			return parseFloat(clean) || 0;
+		}
+
 		function calculateGrandTotal() {
 			let totalSumInsured = 0;
 			let totalPremiumGross = 0;
@@ -410,10 +488,10 @@
 
 			let brokerageFeePct = parseFloat($('#brokerage-fee-pct').val()) || 0;
 			let isCutsBrokerage = $('#is-discount-cuts-brokerage').is(':checked');
+			let isPPh = $('#is-pph').is(':checked');
 
-			// [BARU] Hitung diskon berdasarkan mode aktif, dengan guard division by zero
 			let discountPctInput = parseFloat($('#discount-pct').val()) || 0;
-			let discountNominalInput = parseFloat(($('#discount-nominal').val() || '0').replace(/\./g, '')) || 0;
+			let discountNominalInput = parseInputValue($('#discount-nominal').val());
 
 			let discountNominal = 0;
 			let discountPctFinal = 0;
@@ -422,15 +500,9 @@
 				discountNominal = (totalPremiumGross * discountPctInput) / 100;
 				discountPctFinal = discountPctInput;
 			} else {
-				// Cap nominal ke totalPremiumGross supaya tidak bikin total jadi negatif (guard sisi UI saja, backend tetap wajib validasi ulang)
-				discountNominal = totalPremiumGross > 0 ?
-					Math.min(discountNominalInput, totalPremiumGross) :
-					0;
-				discountPctFinal = totalPremiumGross > 0 ?
-					(discountNominal / totalPremiumGross) * 100 :
-					0;
+				discountNominal = totalPremiumGross > 0 ? Math.min(discountNominalInput, totalPremiumGross) : 0;
+				discountPctFinal = totalPremiumGross > 0 ? (discountNominal / totalPremiumGross) * 100 : 0;
 
-				// Kasih warning visual kalau nominal yang diketik user melebihi gross premium
 				if (discountNominalInput > totalPremiumGross && totalPremiumGross > 0) {
 					$('#warn-discount-capped').show();
 				} else {
@@ -443,45 +515,74 @@
 			$('#discount-mode-hidden').val(discountMode);
 
 			let brokerageGrossAmount = (totalPremiumGross * brokerageFeePct) / 100;
-
 			let netPremiumBase = totalPremiumGross - discountNominal;
+
+			// 📌 FIX PARSING BIAYA POLIS & METERAI: Murni dibaca sebagai angka ribuan penuh
+			let policyCost = parseInputValue($('#policy-cost').val());
+			let stampDuty = parseInputValue($('#stamp-duty').val());
+
+			let grandTotal = netPremiumBase + policyCost + stampDuty;
 			let brokerageNetAmount = brokerageGrossAmount;
 
 			if (isCutsBrokerage) {
 				brokerageNetAmount = brokerageGrossAmount - discountNominal;
 			}
 
-			let policyCost = parseFloat($('#policy-cost').val().replace(/\./g, '')) || 0;
-			let stampDuty = parseFloat($('#stamp-duty').val().replace(/\./g, '')) || 0;
-			let grandTotal = netPremiumBase + policyCost + stampDuty;
+			let pph = brokerageNetAmount * 0.02;
+			let ppn = brokerageNetAmount * 0.022;
 
-			const fmt = new Intl.NumberFormat('id-ID', {
+			let hutangPremi = (totalPremiumGross - brokerageNetAmount) + pph + policyCost + stampDuty;
+			if (isPPh) {
+				let dpp = (brokerageNetAmount * 100) / 102.2;
+				pph = dpp * 0.02;
+				hutangPremi = (grandTotal - dpp) + pph;
+			}
+
+			if (isCutsBrokerage) {
+				hutangPremi = (grandTotal - brokerageNetAmount) + pph;
+			}
+
+			const fmt = new Intl.NumberFormat(currencyCode === 'USD' ? 'en-US' : 'id-ID', {
 				minimumFractionDigits: 2,
 				maximumFractionDigits: 2
 			});
-			$('#txt-tsi').text('IDR ' + fmt.format(totalSumInsured));
-			$('#txt-gross').text('IDR ' + fmt.format(totalPremiumGross));
-			$('#txt-discount').text('- IDR ' + fmt.format(discountNominal));
-			$('#txt-grand-total').text('IDR ' + fmt.format(grandTotal));
-			$('#txt-brokerage-gross').text('IDR ' + fmt.format(brokerageGrossAmount));
-			$('#txt-brokerage-net').text('IDR ' + fmt.format(brokerageNetAmount));
 
-			// TERMS BREAKDOWN
+			$('#txt-tsi').text(currencyCode + ' ' + fmt.format(totalSumInsured));
+			$('#txt-gross').text(currencyCode + ' ' + fmt.format(totalPremiumGross));
+			$('#txt-discount').text('- ' + currencyCode + ' ' + fmt.format(discountNominal));
+			$('#txt-grand-total').text(currencyCode + ' ' + fmt.format(grandTotal));
+			$('#txt-hutang-premi').text(currencyCode + ' ' + fmt.format(hutangPremi));
+			$('#txt-pph').text(currencyCode + ' ' + fmt.format(pph));
+			$('#txt-ppn').text(currencyCode + ' ' + fmt.format(ppn));
+			$('#txt-brokerage-gross').text(currencyCode + ' ' + fmt.format(brokerageGrossAmount));
+			$('#txt-brokerage-net').text(currencyCode + ' ' + fmt.format(brokerageNetAmount));
+
 			$('#wrapper-terms tr').each(function(index) {
 				let pct = parseFloat($(this).find('.term-pct').val()) || 0;
 				let termAmount = (netPremiumBase * pct) / 100;
 				if (index === 0) {
 					termAmount += (policyCost + stampDuty);
 				}
-				$(this).find('.term-nominal-display').text('IDR ' + fmt.format(termAmount));
+				$(this).find('.term-nominal-display').text(currencyCode + ' ' + fmt.format(termAmount));
 			});
 
 			lastTotalPremiumGross = totalPremiumGross;
-
-			$('#txt-total-nominal-terms').text('IDR ' + fmt.format(grandTotal));
+			$('#txt-total-nominal-terms').text(currencyCode + ' ' + fmt.format(grandTotal));
 		}
 
-		// MASTER SYSTEM LOCKER
+		// 📌 EVENT TRIGGER AUTO-FORMAT MASKING INPUT
+		$('.calc-trigger').on('keyup input change', function() {
+			let rawVal = $(this).val().replace(/[^0-9]/g, '');
+			if (rawVal !== '') {
+				let formatted = new Intl.NumberFormat('id-ID').format(rawVal);
+				$(this).val(formatted);
+			} else {
+				$(this).val('0');
+			}
+			calculateGrandTotal();
+			validateAndLockSystem();
+		});
+
 		function validateAndLockSystem() {
 			let ojkViolations = $('.table-danger').length;
 			let isInstallment = ($('#payment-method').val() === 'installment');
@@ -505,10 +606,8 @@
 				}
 			}
 
-			// [BARU] VALIDASI NOMINAL DISKON MELEBIHI GROSS PREMIUM
 			if (discountMode === 'nominal') {
-				let discountNominalInput = parseFloat(($('#discount-nominal').val() || '0').replace(/\./g, '')) || 0;
-
+				let discountNominalInput = parseFloat(($('#discount-nominal').val() || '0').replace(/[^0-9.]/g, '')) || 0;
 				if (discountNominalInput > lastTotalPremiumGross) {
 					isFormValid = false;
 					$('#warn-discount-capped').show();
@@ -545,7 +644,6 @@
 			}
 		}
 
-		// [BARU] TOGGLE MODE DISKON
 		$('.discount-mode-btn').click(function() {
 			discountMode = $(this).data('mode');
 			$('.discount-mode-btn').removeClass('active');
@@ -562,9 +660,7 @@
 			validateAndLockSystem();
 		});
 
-		// INTERACTIVE LISTENER
-		// [BARU] tambah #discount-nominal ke selector, hapus #discount-pct dari sini krn sudah dihandle bareng nominal di bawah biar konsisten
-		$(document).on('input keyup change', '.input-rate-ojk, .term-pct, #discount-pct, #discount-nominal, #brokerage-fee-pct, #is-discount-cuts-brokerage, .insurer-share-pct, .calc-trigger', function() {
+		$(document).on('input keyup change', '.input-rate-ojk, .term-pct, #discount-pct, #discount-nominal, #brokerage-fee-pct, #is-discount-cuts-brokerage, #is-pph, .calc-trigger', function() {
 			if ($(this).hasClass('input-rate-ojk')) {
 				checkAndCalculateRow($(this));
 			}
@@ -582,19 +678,120 @@
 			validateAndLockSystem();
 		});
 
-		// DYNAMIC TERMIN ADDITION
+		/**
+		 * 📌 PENYESUAIAN PERSENTASE TERMIN OTOMATIS
+		 * Menjaga total akumulasi persentase seluruh baris selalu tepat 100%
+		 */
+		function autoAdjustTermPercentages(lastEditedIndex = null) {
+			let $termInputs = $('#wrapper-terms .term-pct');
+			let count = $termInputs.length;
+
+			if (count <= 1) {
+				// Jika hanya ada 1 termin, paksa selalu 100%
+				$termInputs.first().val(100);
+				return;
+			}
+
+			// 1. Jika penambahan termin baru terjadi (saat add row)
+			if (lastEditedIndex === 'add_row') {
+				let defaultNewRowPct = 0; // Default nilai untuk termin baru
+				let $firstRow = $termInputs.first();
+				let currentFirstVal = parseFloat($firstRow.val()) || 100;
+
+				// Kurangi nilai dari termin pertama
+				let newFirstVal = currentFirstVal - defaultNewRowPct;
+				if (newFirstVal < 1) {
+					// Jika termin pertama tidak cukup dikurangi 20%, hitung ulang pembagian rata
+					let evenShare = Math.floor(100 / count);
+					$termInputs.each(function(idx) {
+						if (idx === count - 1) {
+							// Sisa pembulatan ditaruh di termin terakhir
+							let remainder = 100 - (evenShare * (count - 1));
+							$(this).val(remainder);
+						} else {
+							$(this).val(evenShare);
+						}
+					});
+				} else {
+					$firstRow.val(newFirstVal);
+					$termInputs.last().val(defaultNewRowPct);
+				}
+			} else {
+				// 2. Jika user mengubah angka secara manual pada salah satu baris
+				let totalOtherPct = 0;
+				let $targetRowToAdjust = null;
+
+				$termInputs.each(function(idx) {
+					let val = parseFloat($(this).val()) || 0;
+					if (idx !== lastEditedIndex) {
+						totalOtherPct += val;
+					}
+				});
+
+				// Pilih baris yang akan disesuaikan (baris pertama jika yang diedit bukan baris pertama)
+				let adjustIndex = (lastEditedIndex === 0) ? count - 1 : 0;
+				let currentEditedVal = parseFloat($termInputs.eq(lastEditedIndex).val()) || 0;
+
+				// Hitung sisa untuk dialokasikan ke baris penyeimbang
+				let sumExceptTarget = 0;
+				$termInputs.each(function(idx) {
+					if (idx !== adjustIndex) {
+						sumExceptTarget += (parseFloat($(this).val()) || 0);
+					}
+				});
+
+				let remainderForTarget = 100 - sumExceptTarget;
+				if (remainderForTarget < 0) remainderForTarget = 0;
+
+				$termInputs.eq(adjustIndex).val(remainderForTarget);
+			}
+		}
+
+		// EVENT 1: KLIK TOMBOL TAMBAH TERMIN
 		$('#btn-add-term').click(function() {
+			let defaultDueDate = '<?= date("Y-m-d", strtotime("+30 days")) ?>';
+
 			let htmlRow = `
 				<tr>
 					<td class="text-center wrapper-index font-weight-bold text-primary align-middle"></td>
-					<td><input type="number" name="installments[${termIndex}][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" min="1" max="100" required></td>
-					<td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display">IDR 0,00</td>
-					<td><input type="date" name="installments[${termIndex}][due_date]" class="form-control form-control-sm font-monospace" required value="<?= date('Y-m-d', strtotime('+30 days')) ?>"></td>
+					<td><input type="number" name="installments[${termIndex}][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" placeholder="20" min="1" max="100" value="20" required></td>
+					<td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display">${currencyCode} 0,00</td>
+					<td><input type="date" name="installments[${termIndex}][due_date]" class="form-control form-control-sm font-monospace" required value="${defaultDueDate}"></td>
 					<td class="text-center align-middle"><button type="button" class="btn btn-sm btn-danger btn-remove-term">X</button></td>
 				</tr>`;
+
 			$('#wrapper-terms').append(htmlRow);
 			termIndex++;
 			reindexTerms();
+
+			// 📌 JALANKAN AUTO ADJUST
+			autoAdjustTermPercentages('add_row');
+
+			calculateGrandTotal();
+			validateAndLockSystem();
+		});
+
+		// EVENT 2: USER EDIT MANUALLY NILAI PERSENTASE TERMIN
+		$(document).on('input keyup change', '.term-pct', function() {
+			let editedIdx = $('#wrapper-terms .term-pct').index($(this));
+			autoAdjustTermPercentages(editedIdx);
+
+			calculateGrandTotal();
+			validateAndLockSystem();
+		});
+
+		// EVENT 3: HAPUS BARIS TERMIN
+		$(document).on('click', '.btn-remove-term', function() {
+			$(this).closest('tr').remove();
+			reindexTerms();
+
+			// Jika tersisa 1 termin, otomatis kembalikan ke 100%
+			if ($('#wrapper-terms .term-pct').length === 1) {
+				$('#wrapper-terms .term-pct').first().val(100);
+			} else {
+				autoAdjustTermPercentages(0);
+			}
+
 			calculateGrandTotal();
 			validateAndLockSystem();
 		});
@@ -612,7 +809,6 @@
 			});
 		}
 
-		// DETECT AND RENDER MULTI-INSURER
 		let insurerNameHulu = `<?= isset($placing['insurer_name']) ? strtoupper($placing['insurer_name']) : '' ?>`;
 		if (insurerNameHulu.includes('FIRST CLASS')) {
 			$('#panel-first-class-sindikasi').show();
@@ -626,7 +822,6 @@
 			$('#wrapper-sindikasi-rows input.insurer-share-pct').prop('required', isRequired);
 		}
 
-		// DYNAMIC INSURER ADDITION
 		$('#btn-add-insurer-row').click(function() {
 			let htmlRow = `
 				<tr>
@@ -637,8 +832,8 @@
 						</select>
 					</td>
 					<td>
-						<select name="sindikasi[${insurerIndex}][type]" class="form-control form-control-sm text-muted">
-							<option value="member">MEMBER</option>
+						<select name="sindikasi[${insurerIndex}][type]" class="form-control form-control-sm text-muted bg-light" readonly>
+							<option value="member" selected>MEMBER</option>
 						</select>
 					</td>
 					<td>
@@ -651,21 +846,12 @@
 				</tr>`;
 			$('#wrapper-sindikasi-rows').append(htmlRow);
 			insurerIndex++;
-			calculateGrandTotal();
-			validateAndLockSystem();
+			autoCalculateSindikasiShare();
 		});
 
 		$(document).on('click', '.btn-remove-insurer', function() {
 			$(this).closest('tr').remove();
-			calculateGrandTotal();
-			validateAndLockSystem();
-		});
-
-		$('.calc-trigger').on('keyup', function() {
-			let val = $(this).val().replace(/[^0-9]/g, '');
-			if (val !== '') {
-				$(this).val(new Intl.NumberFormat('id-ID').format(val));
-			}
+			autoCalculateSindikasiShare();
 		});
 
 		calculateGrandTotal();

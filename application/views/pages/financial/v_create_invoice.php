@@ -1,3 +1,4 @@
+<!-- pages/financial/v_create_invoice.php -->
 <div class="container-fluid">
 	<div class="row justify-content-center">
 		<div class="col-12">
@@ -151,6 +152,14 @@
 												<label class="form-check-label" for="opsi_pph">PPh 23</label>
 											</div>
 										</div>
+									</div>
+									<div class="col-md-4">
+										<label class="form-label">Opsi penjurnalan (create invoice)</label>
+										<select name="opsi_penjurnalan" id="opsi_penjurnalan" class="form-control" required>
+											<option value="">:: Pilih opsi penjurnalan</option>
+											<option value="0">Tanpa penjurnalan</option>
+											<option value="1">Dengan penjurnalan</option>
+										</select>
 									</div>
 								</div>
 

@@ -40,11 +40,24 @@
 					<div class="card-body">
 						<div class="datagrid">
 							<div class="datagrid-item">
-								<div class="datagrid-title">Nama</div>
+								<div class="datagrid-title">Nama Klien</div>
 								<div class="datagrid-content fw-semibold"><?= htmlspecialchars($client['name']) ?></div>
 							</div>
 							<div class="datagrid-item">
-								<div class="datagrid-title">Tipe</div>
+								<div class="datagrid-title">Struktur Group</div>
+								<div class="datagrid-content">
+									<?php if (($client['client_group_type'] ?? '') === 'group_parent'): ?>
+										<span class="badge bg-purple text-white">Induk Group (Holding)</span>
+									<?php elseif (($client['client_group_type'] ?? '') === 'group_member'): ?>
+										<span class="badge bg-info text-white">Anak Group</span>
+										<div class="small text-muted mt-1">Induk: <?= htmlspecialchars($client['parent_client_name'] ?? '—') ?></div>
+									<?php else: ?>
+										<span class="badge bg-secondary text-white">Non-Group / Mandiri</span>
+									<?php endif; ?>
+								</div>
+							</div>
+							<div class="datagrid-item">
+								<div class="datagrid-title">Tipe Legal</div>
 								<div class="datagrid-content">
 									<?= $client['type'] === 'company' ? 'Perusahaan' : 'Perorangan' ?>
 								</div>
@@ -92,10 +105,10 @@
 				</div>
 
 				<!-- PIC -->
-				<?php if ($client['pic_name']): ?>
+				<?php if (!empty($client['pic_name'])): ?>
 					<div class="card">
 						<div class="card-header">
-							<h3 class="card-title"><?= tabler_icon('user-check', 'me-2') ?>Person In Charge</h3>
+							<h3 class="card-title"><?= tabler_icon('user-check', 'me-2') ?>Person In Charge (PIC)</h3>
 						</div>
 						<div class="card-body">
 							<div class="datagrid">
@@ -148,7 +161,7 @@
 					</div>
 				</div>
 
-				<?php if ($client['notes']): ?>
+				<?php if (!empty($client['notes'])): ?>
 					<div class="card">
 						<div class="card-header">
 							<h3 class="card-title"><?= tabler_icon('notes', 'me-1') ?>Catatan</h3>

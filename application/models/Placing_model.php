@@ -11,10 +11,11 @@ class Placing_model extends CI_Model
 	 */
 	public function getData(int $limit, int $offset, ?string $search = null, ?int $branchId = null): array
 	{
-		$this->db->select('p.*, c.name as client_name, u.username as creator_username')
+		$this->db->select('p.*, c.name as client_name, u.username as creator_username, u.nama as creator_nama, u_marketing.nama as marketing_nama')
 			->from('placing_slips p')
 			->join('clients c', 'c.id = p.client_id')
 			->join('users u', 'u.id = p.created_by')
+			->join('users u_marketing', 'u_marketing.id = p.marketing_id', 'left')
 			->where('p.deleted_at', null);
 
 		// BENTENG ISOLASI CABANG: Jika bukan akun pusat (HQ), batasi data murni milik cabangnya saja
@@ -64,10 +65,12 @@ class Placing_model extends CI_Model
 	 */
 	public function getById(int $id): ?array
 	{
-		$placing = $this->db->select('p.*, c.name as client_name, c.code as client_code, c.address as client_address, cs.nama_cabang as cab_segmentasi')
+		$placing = $this->db->select('p.*, c.name as client_name, c.code as client_code, c.address as client_address, cs.nama_cabang as cab_segmentasi, u.nama as creator_nama, u_marketing.nama as marketing_nama')
 			->from('placing_slips p')
 			->join('clients c', 'c.id = p.client_id')
 			->join('cabang_segmentasi cs', 'cs.id = c.cab_segmentasi', 'left')
+			->join('users u', 'u.id = p.created_by')
+			->join('users u_marketing', 'u_marketing.id = p.marketing_id', 'left')
 			->where('p.id', $id)
 			->where('p.deleted_at', null)
 			->get()
@@ -88,23 +91,22 @@ class Placing_model extends CI_Model
 	/**
 	 * PROSES SIMPAN: Memasukkan data ke tabel Induk (Placing) & Anak (Items) — DB Transaction
 	 */
-	public function insertTransaction(array $parentData, array $itemsData): bool
+	public function insertTransaction(array $parentData, array $itemsData)
 	{
 		$this->db->trans_start();
 
-		// 1. Insert data utama placing slip
 		$this->db->insert(self::TABLE, $parentData);
-		$placingId = $this->db->insert_id();
+		$placingId = $this->db->insert_id(); // ambil SEBELUM insert_batch item
 
-		// 2. Siapkan data item/rincian aset untuk insert massal (batch)
 		$preparedItems = [];
 		foreach ($itemsData as $item) {
 			$preparedItems[] = [
-				'placing_slip_id'  => $placingId, // Ikat ke ID induk baru
-				'occupancy_code'   => $item['occupancy_code'],
-				'interest_insured' => $item['interest_insured'],
-				'risk_location'    => $item['risk_location'],
-				'sum_insured'      => $item['sum_insured'] // Nilai murni angka desimal dari controller
+				'placing_slip_id'    => $placingId,
+				'occupancy_code'     => $item['occupancy_code'],
+				'construction_class' => $item['construction_class'], // jangan hilang
+				'interest_insured'   => $item['interest_insured'],
+				'risk_location'      => $item['risk_location'],
+				'sum_insured'        => $item['sum_insured']
 			];
 		}
 
@@ -113,7 +115,12 @@ class Placing_model extends CI_Model
 		}
 
 		$this->db->trans_complete();
-		return $this->db->trans_status();
+
+		if ($this->db->trans_status() === FALSE) {
+			return false;
+		}
+
+		return $placingId; // kembalikan ID yang benar, bukan bool
 	}
 
 	/**
@@ -133,11 +140,12 @@ class Placing_model extends CI_Model
 		$preparedItems = [];
 		foreach ($itemsData as $item) {
 			$preparedItems[] = [
-				'placing_slip_id'  => $id,
-				'occupancy_code'   => $item['occupancy_code'],
-				'interest_insured' => $item['interest_insured'],
-				'risk_location'    => $item['risk_location'],
-				'sum_insured'      => $item['sum_insured']
+				'placing_slip_id'    => $id,
+				'occupancy_code'     => $item['occupancy_code'],
+				'construction_class' => $item['construction_class'], // 📌 PERBAIKAN: Kolom ini jangan sampai hilang
+				'interest_insured'   => $item['interest_insured'],
+				'risk_location'      => $item['risk_location'],
+				'sum_insured'        => $item['sum_insured']
 			];
 		}
 
@@ -205,5 +213,47 @@ class Placing_model extends CI_Model
 			->where('i.placing_slip_id', $placingId)
 			->get()
 			->result_array();
+	}
+
+	public function findOrCreateQq(
+		int $branchId,
+		int $clientId,
+		string $name,
+		?string $address,
+		int $createdBy
+	): ?int {
+		$name = trim($name);
+		$address = $address !== null ? trim($address) : null;
+
+		if ($name === '') {
+			return null;
+		}
+
+		$existing = $this->db
+			->where('branch_id', $branchId)
+			->where('client_id', $clientId)
+			->where('name', $name)
+			->where('deleted_at', null)
+			->limit(1)
+			->get('master_qq')
+			->row_array();
+
+		if ($existing) {
+			return (int) $existing['id'];
+		}
+
+		$this->db->insert('master_qq', [
+			'branch_id' => $branchId,
+			'client_id' => $clientId,
+			'name'      => $name,
+			'address'   => $address !== '' ? $address : null,
+			'is_active' => 1,
+			'created_by' => $createdBy,
+			'created_at' => date('Y-m-d H:i:s')
+		]);
+
+		$qqId = $this->db->insert_id();
+
+		return $qqId ? (int) $qqId : null;
 	}
 }

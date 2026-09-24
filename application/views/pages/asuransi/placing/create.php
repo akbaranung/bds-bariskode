@@ -1,3 +1,4 @@
+<!-- asuransi/placing/create.php -->
 <div class="page-header d-print-none">
 	<div class="container-fluid">
 		<div class="row g-2 align-items-center">
@@ -25,31 +26,49 @@
 
 			<div class="row row-cards">
 				<div class="col-md-6">
-					<div class="card" style="min-height: 285px;">
+					<div class="card" style="min-height: 380px;">
 						<div class="card-header">
 							<h5 class="card-title">Informasi Tertanggung & Penanggung</h5>
 						</div>
 						<div class="card-body">
 
 							<div class="mb-3">
-								<label class="form-label required">Pilih Klien / Nasabah</label>
+								<label class="form-label required">Pilih Klien / Nasabah / Mitra</label>
 								<select name="client_id" class="form-control font-weight-bold select2" required>
 									<option value="">-- Pilih Akun Nasabah Terdaftar --</option>
 									<?php foreach ($clients as $c): ?>
 										<option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['name']) ?> (<?= htmlspecialchars($c['code']) ?>)</option>
 									<?php endforeach; ?>
+									<!-- <option value="99999">Non-group</option> -->
+								</select>
+							</div>
+
+							<div class="mb-3">
+								<label class="form-label required">Account Officer / Marketing (AO)</label>
+								<select name="marketing_id" class="form-control select2" required>
+									<option value="">-- Pilih Marketing / AO --</option>
+									<?php if (!empty($marketings)): ?>
+										<?php foreach ($marketings as $m): ?>
+											<option value="<?= $m['id'] ?>"><?= htmlspecialchars($m['nama'] ?? $m['name']) ?> <?= !empty($m['code']) ? '(' . htmlspecialchars($m['code']) . ')' : '' ?></option>
+										<?php endforeach; ?>
+									<?php endif; ?>
 								</select>
 							</div>
 
 							<div class="mb-3">
 								<label class="form-label">Atas Nama Jaminan Tambahan (QQ Name)</label>
-								<input type="text" name="insured_name_qq" class="form-control" placeholder="e.g. QQ PT Bank Mandiri (Persero) Tbk">
+								<input type="text" name="insured_name_qq" class="form-control" placeholder="e.g. PT Bank Mandiri (Persero) Tbk">
+							</div>
+
+							<div class="mb-3">
+								<label class="form-label">Alamat Jaminan Tambahan (QQ Address)</label>
+								<textarea name="insured_address_qq" id="insured_address_qq" class="form-control" rows="2" placeholder="Alamat lengkap lokasi/kantor QQ"></textarea>
 							</div>
 
 							<div class="mb-3">
 								<label class="form-label required">Perusahaan Perasuransian Partner (Target Insurer)</label>
 								<select name="insurer_id" class="form-control font-weight-bold text-uppercase select2" required>
-									<option value="">-- Pilih Maskapai Penanggung Resmi OJK --</option>
+									<option value="">-- Pilih Asuransi Penanggung Resmi OJK --</option>
 									<?php foreach ($insurers as $ins): ?>
 										<option value="<?= $ins['id'] ?>" <?= $ins['code'] === 'FCI' ? 'selected' : '' ?>><?= htmlspecialchars($ins['name']) ?> (<?= htmlspecialchars($ins['code']) ?>)</option>
 									<?php endforeach; ?>
@@ -61,48 +80,67 @@
 				</div>
 
 				<div class="col-md-6">
-					<div class="card" style="min-height: 285px;">
+					<div class="card" style="min-height: 380px;">
 						<div class="card-header">
 							<h5 class="card-title">Parameter Masa Berlaku & Jenis Risiko</h5>
 						</div>
 						<div class="card-body">
 
 							<div class="mb-3">
-								<label class="form-label required">Jenis Jaminan Asuransi (Type of Cover)</label>
-								<select name="type_of_cover_id" class="form-control font-weight-bold text-uppercase select2" required>
+								<label class="form-label required">Jenis Jaminan Utama (Type of Cover)</label>
+								<select name="type_of_cover_id" id="type_of_cover_id" class="form-control font-weight-bold text-uppercase select2" required>
 									<option value="">-- Pilih Jenis Jaminan / Produk Asuransi --</option>
 									<?php foreach ($type_of_covers as $cov): ?>
-										<option value="<?= $cov['id'] ?>"><?= htmlspecialchars($cov['name']) ?></option>
+										<option value="<?= $cov['id'] ?>"
+											data-name="<?= htmlspecialchars($cov['name']) ?>"
+											data-clause="<?= htmlspecialchars($cov['clause'] ?? '') ?>">
+											<?= htmlspecialchars($cov['name']) ?>
+										</option>
 									<?php endforeach; ?>
 								</select>
 							</div>
 
+							<!-- 📌 [BARU] Extended Type of Cover -->
+							<div class="mb-3">
+								<label class="form-label">Perluasan Jaminan Utama (Extended Type of Cover)</label>
+								<select name="extended_type_of_cover" class="form-control select2">
+									<option value="">-- Tidak Ada Perluasan --</option>
+									<option value="Business Interruption (BI / Loss of Profits)">Business Interruption (BI / Loss of Profits)</option>
+									<option value="RSMDCC">RSMDCC</option>
+									<option value="Others">Others (Perluasan Lainnya)</option>
+								</select>
+							</div>
+
+							<div class="mb-3">
+								<label class="form-label required">Mata Uang Transaksi (Currency)</label>
+								<select name="currency" class="form-control font-weight-bold select2" required>
+									<option value="IDR" selected>Rupiah (IDR)</option>
+									<option value="USD">US Dollar (USD)</option>
+								</select>
+							</div>
+
 							<div class="row">
-								<div class="col-2">
-									<div class="mb-3">
-										<div class="form-check">
-											<input class="form-check-input" type="radio" name="insured_period" value="tba" checked="checked">
-											<label class="form-check-label">TBA</label>
-										</div>
+								<div class="col-12 mb-2">
+									<label class="form-label required">Pilihan Skema Periode</label>
+									<div class="form-check form-check-inline">
+										<input class="form-check-input" type="radio" name="insured_period" id="period_tba" value="tba" checked="checked">
+										<label class="form-check-label" for="period_tba">TBA (To Be Advised)</label>
+									</div>
+									<div class="form-check form-check-inline">
+										<input class="form-check-input" type="radio" name="insured_period" id="period_fixed" value="periode">
+										<label class="form-check-label" for="period_fixed">Periode Tetap</label>
 									</div>
 								</div>
 							</div>
+
 							<div class="row">
-								<div class="col-md-2">
-									<div class="mb-3">
-										<div class="form-check">
-											<input class="form-check-input" type="radio" name="insured_period" value="periode">
-											<label class="form-check-label">Periode</label>
-										</div>
-									</div>
-								</div>
-								<div class="col-md-5">
+								<div class="col-md-6">
 									<div class="mb-3">
 										<label class="form-label required">Periode Mulai (Period Start)</label>
 										<input type="date" name="period_start" class="form-control" required>
 									</div>
 								</div>
-								<div class="col-md-5">
+								<div class="col-md-6">
 									<div class="mb-3">
 										<label class="form-label required">Periode Berakhir (Period End)</label>
 										<input type="date" name="period_end" class="form-control" required>
@@ -110,43 +148,21 @@
 								</div>
 							</div>
 
-							<div class="mb-3">
-								<label class="form-label">Currency</label>
-								<select name="currency" class="form-control form-control-sm select2">
-									<option value="IDR" selected>Rupiah (IDR)</option>
-									<option value="USD">US Dollar (USD)</option>
-								</select>
-							</div>
 						</div>
 					</div>
 				</div>
 
-				<!-- <div class="col-12 mt-3">
-					<div class="card card-body">
-						<div class="row">
-							<div class="col-md-6">
-								<div class="mb-3">
-									<label class="form-label">Currency</label>
-									<select name="currency" class="form-control form-control-sm select2">
-										<option value="IDR" selected>Rupiah (IDR)</option>
-										<option value="USD">US Dollar (USD)</option>
-									</select>
-								</div>
-							</div>
-							<div class="col-md-6">
-								<div class="mb-3">
-									<label class="form-label">Brokerage Fee</label>
-									<div class="input-group mb-3">
-										<div class="input-group-prepend">
-											<span class="input-group-text type_currency">IDR</span>
-										</div>
-										<input type="text" class="form-control" name="brok_fee">
-									</div>
-								</div>
-							</div>
+				<div class="col-12 mt-3">
+					<div class="card">
+						<div class="card-header">
+							<h5 class="card-title">Daftar Klausul Perluasan & Syarat Khusus (Clauses & Extensions)</h5>
+						</div>
+						<div class="card-body">
+							<textarea class="ckeditor" id="clauses_extensions" name="clauses_extensions" placeholder="Masukkan draf klausul atau syarat khusus (misal: Flexas Clause, RSMDCC, Earthquake Clause, dll.)"></textarea>
+							<small class="text-muted">Dapat berupa poin-poin klausul bebas yang nantinya bisa disempurnakan lagi saat hendak mencetak PDF resmi.</small>
 						</div>
 					</div>
-				</div> -->
+				</div>
 
 				<div class="col-12 mt-3">
 					<div class="card">
@@ -163,7 +179,6 @@
 									<thead class="thead-light text-uppercase">
 										<tr>
 											<th width="320">Kode Okupasi Resmi OJK</th>
-											<!-- PENAMBAHAN KOLOM HEADER BARU -->
 											<th width="180">Kelas Konstruksi</th>
 											<th>Deskripsi Objek Jaminan (Interest Insured)</th>
 											<th>Alamat Lokasi Risiko (Risk Location)</th>
@@ -174,15 +189,13 @@
 									<tbody id="wrapper-items">
 										<tr class="item-row">
 											<td class="align-top">
-												<select name="items[0][occupancy_code]" class="form-control form-control-sm fw-medium" required>
+												<select name="items[0][occupancy_code]" class="form-control form-control-sm fw-medium select2" required>
 													<option value="">-- Pilih Kode Okupasi --</option>
 													<?php foreach ($occupancies as $occ): ?>
-														<!-- SAKTI DISPLAY FIX: Menampilkan batas rate dasar kelas 1 sebagai gambaran awal untuk Marketing -->
 														<option value="<?= $occ['code'] ?>"><?= htmlspecialchars($occ['code']) ?> - <?= htmlspecialchars($occ['description']) ?> (Min: <?= number_format($occ['rate_bawah_kelas_1'], 4, ',', '.') ?>%)</option>
 													<?php endforeach; ?>
 												</select>
 											</td>
-											<!-- INJEKSI DROPDOWN KELAS KONSTRUKSI BARU PADA BARIS PERTAMA (INDEX 0) -->
 											<td class="align-top">
 												<select name="items[0][construction_class]" class="form-control form-control-sm font-weight-bold text-blue" required>
 													<option value="1">Kelas I (Beton/Tahan Api)</option>
@@ -206,11 +219,9 @@
 							</div>
 						</div>
 
-
-
 						<div class="card-footer text-right">
 							<a href="<?= base_url('asuransi/placing') ?>" class="btn btn-secondary">Batal</a>
-							<button type="submit" class="btn btn-primary">Kunci & Ajukan Berkas Berkas</button>
+							<button type="submit" class="btn btn-primary">Kunci & Ajukan Berkas</button>
 						</div>
 					</div>
 				</div>
@@ -227,7 +238,6 @@
 		let rowIndex = 1;
 		const iconTrash = <?= json_encode(tabler_icon('trash')) ?>;
 
-		// Ambil data options master_occupancies dari PHP untuk dipassing ke string literal JQuery row tambahan
 		const occupanciesOptions = `
          <option value="">-- Pilih Kode Okupasi --</option>
          <?php foreach ($occupancies as $occ): ?>
@@ -235,7 +245,6 @@
          <?php endforeach; ?>
       `;
 
-		// Fungsi Aksi Tambah Baris Aset Dinamis
 		$('#btn-add-item').click(function() {
 			let htmlRow = `
             <tr class="item-row">
@@ -244,7 +253,6 @@
                      ${occupanciesOptions}
                   </select>
                </td>
-               <!-- INJEKSI DROPDOWN KELAS KONSTRUKSI DINAMIS SESUAI INDEX ROW -->
                <td>
                   <select name="items[${rowIndex}][construction_class]" class="form-control form-control-sm font-weight-bold text-blue" required>
                      <option value="1">Kelas I (Beton/Tahan Api)</option>
@@ -259,7 +267,7 @@
                   <textarea name="items[${rowIndex}][risk_location]" rows="2" class="form-control form-control-sm" placeholder="e.g. Alamat Detail Lokasi" required></textarea>
                </td>
                <td>
-                  <input type="text" name="items[${rowIndex}][sum_insured]" class="form-control form-control-sm input-money text-right font-weight-bold" placeholder="0" required>
+						<input type="text" name="items[${rowIndex}][sum_insured]" class="form-control form-control-sm input-money text-right font-weight-bold" placeholder="0,00" required>
                </td>
                <td class="text-center">
                   <button type="button" class="btn btn-sm btn-danger btn-remove-row">${iconTrash}</button>
@@ -270,20 +278,53 @@
 			rowIndex++;
 		});
 
-		// Fungsi Aksi Hapus Baris
 		$(document).on('click', '.btn-remove-row', function() {
 			$(this).closest('tr').remove();
 		});
 
-		// Auto masking ribuan rupiah pada komponen sum_insured uang rupiah
-		$(document).on('keyup', '.input-money', function() {
-			let val = $(this).val().replace(/[^0-9]/g, '');
-			if (val !== '') {
-				$(this).val(new Intl.NumberFormat('id-ID').format(val));
+		// Auto masking dinamis sesuai pilihan Currency
+		$(document).on('keyup change', '.input-money', function() {
+			let curr = $('select[name="currency"]').val();
+			let rawVal = $(this).val();
+
+			if (curr === 'USD') {
+				// USD: Format ribuan pakai koma, desimal pakai titik
+				let cleanVal = rawVal.replace(/[^0-9.]/g, '');
+				let parts = cleanVal.split('.');
+
+				// Format bagian ribuan
+				if (parts[0] !== undefined) {
+					parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+				}
+
+				// Jika user mengetik titik desimal
+				if (parts.length > 1) {
+					let decimal = parts[1].substring(0, 2); // Maks 2 digit desimal
+					$(this).val(parts[0] + '.' + decimal);
+				} else {
+					$(this).val(parts[0]);
+				}
+			} else {
+				// IDR: Format ribuan pakai titik, desimal pakai koma
+				let cleanVal = rawVal.replace(/[^0-9,]/g, '');
+				let parts = cleanVal.split(',');
+
+				// Format bagian ribuan
+				if (parts[0] !== undefined) {
+					parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+				}
+
+				// Jika user mengetik koma desimal
+				if (parts.length > 1) {
+					let decimal = parts[1].substring(0, 2); // Maks 2 digit desimal
+					$(this).val(parts[0] + ',' + decimal);
+				} else {
+					$(this).val(parts[0]);
+				}
 			}
 		});
 
-		if ($('input[name="insured_period"]').val() === 'tba') {
+		if ($('input[name="insured_period"]:checked').val() === 'tba') {
 			$('input[name="period_start"], input[name="period_end"]').prop('disabled', true);
 		} else {
 			$('input[name="period_start"], input[name="period_end"]').prop('disabled', false);
@@ -291,9 +332,7 @@
 
 		$('input[name="insured_period"]').change(function() {
 			if ($(this).val() === 'tba') {
-				$('input[name="period_start"], input[name="period_end"]').prop('disabled', true);
-				$('input[name="period_start"]').val('')
-				$('input[name="period_end"]').val('')
+				$('input[name="period_start"], input[name="period_end"]').prop('disabled', true).val('');
 			} else {
 				$('input[name="period_start"], input[name="period_end"]').prop('disabled', false);
 				$('input[name="period_start"]').val('<?= date('Y-m-d') ?>');
@@ -307,6 +346,38 @@
 			} else {
 				$('.type_currency').html('USD')
 			}
-		})
+		});
+
+		// 📌 RULE STEP 1: Lock/Disable Extended Cover untuk Produk Fire / Property / PAR
+		function checkExtendedCoverLock() {
+			let selectedText = $('#type_of_cover_id option:selected').data('name') || $('#type_of_cover_id option:selected').text();
+			selectedText = selectedText.toUpperCase();
+
+			if (selectedText.includes('PROPERTY')) {
+				$('select[name="extended_type_of_cover"]').val('').prop('disabled', true).trigger('change');
+			} else {
+				$('select[name="extended_type_of_cover"]').prop('disabled', false);
+			}
+		}
+
+		$('#type_of_cover_id').change(function() {
+			checkExtendedCoverLock();
+
+			// 📌 AUTO-POPULATE CLAUSE DARI MASTER DATA
+			let selectedClause = $('#type_of_cover_id option:selected').data('clause') || '';
+
+			// 1. Jika menggunakan CKEditor 4 / Standard CKEditor Instance:
+			if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances['clauses_extensions']) {
+				CKEDITOR.instances['clauses_extensions'].setData(selectedClause);
+			}
+			// 2. Jika menggunakan CKEditor 5:
+			else if (window.editorClausesExtensions) {
+				window.editorClausesExtensions.setData(selectedClause);
+			}
+			// 3. Fallback jika CKEditor belum/tidak di-load (Standard Textarea):
+			else {
+				$('#clauses_extensions').val(selectedClause);
+			}
+		});
 	});
 </script>
