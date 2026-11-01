@@ -91,7 +91,7 @@
 											<input type="number" name="rates[<?= $item['id'] ?>]"
 												class="form-control text-center fw-bold text-blue input-rate-ojk"
 												data-index="<?= $idx ?>" step="0.0001" min="0" placeholder="0.0000"
-												value="<?= htmlspecialchars($item['rate_percentage'] ?? '') ?>" required>
+												placeholder="0.0000" required>
 											<span class="input-group-text font-weight-bold bg-light">%</span>
 										</div>
 										<div class="text-danger fw-bold mt-1 error-msg-ojk" id="err-<?= $idx ?>" style="font-size: 75%; display:none;"></div>

@@ -90,12 +90,12 @@
 													<th colspan="3" style="background-color: #e91e63;"></th>
 												</tr>
 											<?php endif; ?> -->
-												<tr>
-													<th class="text-right" colspan="3" style="background-color: #e91e63; font-weight: bolder;">Total:</th>
-													<th class="text-right" style="background-color: #e91e63; font-weight: bolder;"><?= rupiah($sum_kredit) ?></th>
-													<th class="text-right" style="background-color: #e91e63; font-weight: bolder;"><?= rupiah($sum_kredit) ?></th>
-													<th colspan="3" style="background-color: #e91e63;"></th>
-												</tr>
+											<tr>
+												<th class="text-right" colspan="3" style="background-color: #e91e63; font-weight: bolder;">Total:</th>
+												<th class="text-right" style="background-color: #e91e63; font-weight: bolder;"><?= rupiah($sum_kredit) ?></th>
+												<th class="text-right" style="background-color: #e91e63; font-weight: bolder;"><?= rupiah($sum_kredit) ?></th>
+												<th colspan="3" style="background-color: #e91e63;"></th>
+											</tr>
 											<tr>
 												<th class="text-center">#</th>
 												<th class="text-center">Tanggal</th>
@@ -116,51 +116,60 @@
 												foreach ($coa as $a) :
 													$coa_debit = ($a->akun_debit) ? $this->M_coa->getCoa($a->akun_debit) : '-';
 													$coa_kredit = ($a->akun_kredit) ? $this->M_coa->getCoa($a->akun_kredit) : '-';
-											?>
-													<tr>
-														<td rowspan=2><?= $no++ ?></td>
-														<td><?= ($a->tanggal) ? format_indo($a->tanggal) : '-' ?></td>
-														<td><?= ($a->akun_debit) ? $a->akun_debit . ' - ' . $coa_debit['nama_perkiraan']  : '' ?></td>
-														<td class="text-right"><?= rupiah($a->jumlah_debit) ?></td>
-														<td class="text-right">0</td>
-														<td style="white-space: pre-line;"><?= $a->keterangan ?></td>
-														<td>
-															<?php if ($a->file) : ?>
-																<a href="<?= site_url('financial/download_file/' . $a->id) ?>" class="btn btn-info btn-sm">
-																	<i class="fa fa-download"></i> <?= $a->nama_file ?>
-																</a>
-															<?php else : ?>
-																-
-															<?php endif; ?>
-														</td>
-														<?php if ($this->session->userdata('nama_jabatan') == "Super Admin") : ?>
-															<td class="text-center">
-																<button class="btn btn-sm btn-warning text-white" onclick="onEdit_report_per_coa(<?= $a->id ?>)" type="button">Update</button>
-															</td>
-														<?php endif; ?>
-													</tr>
-													<tr>
-														<!-- <td></td> -->
-														<td><?= ($a->tanggal) ? format_indo($a->tanggal) : '-' ?></td>
-														<td><?= ($a->akun_kredit) ? $a->akun_kredit . ' - ' . $coa_kredit['nama_perkiraan']  : '' ?></td>
-														<td class="text-right">0</td>
-														<td class="text-right"><?= rupiah($a->jumlah_kredit) ?></td>
-														<td style="white-space: pre-line;"><?= $a->keterangan ?></td>
-														<td>
-															<?php if ($a->file) : ?>
-																<a href="<?= site_url('financial/download_file/' . $a->id) ?>" class="btn btn-info btn-sm">
-																	<i class="fa fa-download"></i> <?= $a->nama_file ?>
-																</a>
-															<?php else : ?>
-																-
-															<?php endif; ?>
-														</td>
-														<?php if ($this->session->userdata('nama_jabatan') == "Super Admin") : ?>
 
-															<td class="text-center"><button class="btn btn-sm btn-warning text-white" onclick="onEdit_report_per_coa(<?= $a->id ?>)" type="button">Update</button></td>
-														<?php endif; ?>
-													</tr>
-												<?php
+													if ($coa_debit !== '-') { ?>
+
+														<tr>
+															<td <?= (!empty($a->akun_debit) && !empty($a->akun_kredit)) ? 'rowspan="2"' : '' ?>><?= $no++ ?></td>
+															<td><?= ($a->tanggal) ? format_indo($a->tanggal) : '-' ?></td>
+															<td><?= ($a->akun_debit) ? $a->akun_debit . ' - ' . $coa_debit['nama_perkiraan']  : '' ?></td>
+															<td class="text-right"><?= rupiah($a->jumlah_debit) ?></td>
+															<td class="text-right">0</td>
+															<td style="white-space: pre-line;"><?= $a->keterangan ?></td>
+															<td>
+																<?php if ($a->file) : ?>
+																	<a href="<?= site_url('financial/download_file/' . $a->id) ?>" class="btn btn-info btn-sm">
+																		<i class="fa fa-download"></i> <?= $a->nama_file ?>
+																	</a>
+																<?php else : ?>
+																	-
+																<?php endif; ?>
+															</td>
+															<?php if ($this->session->userdata('nama_jabatan') == "Super Admin") : ?>
+																<td class="text-center">
+																	<button class="btn btn-sm btn-warning text-white" onclick="onEdit_report_per_coa(<?= $a->id ?>)" type="button">Update</button>
+																</td>
+															<?php endif; ?>
+														</tr>
+													<?php
+													}
+
+													if ($coa_kredit !== '-') {
+													?>
+														<tr>
+															<td></td>
+															<td><?= ($a->tanggal) ? format_indo($a->tanggal) : '-' ?></td>
+															<td><?= ($a->akun_kredit) ? $a->akun_kredit . ' - ' . $coa_kredit['nama_perkiraan']  : '' ?></td>
+															<td class="text-right">0</td>
+															<td class="text-right"><?= rupiah($a->jumlah_kredit) ?></td>
+															<td style="white-space: pre-line;"><?= $a->keterangan ?></td>
+															<td>
+																<?php if ($a->file) : ?>
+																	<a href="<?= site_url('financial/download_file/' . $a->id) ?>" class="btn btn-info btn-sm">
+																		<i class="fa fa-download"></i> <?= $a->nama_file ?>
+																	</a>
+																<?php else : ?>
+																	-
+																<?php endif; ?>
+															</td>
+															<?php if ($this->session->userdata('nama_jabatan') == "Super Admin") : ?>
+
+																<td class="text-center"><button class="btn btn-sm btn-warning text-white" onclick="onEdit_report_per_coa(<?= $a->id ?>)" type="button">Update</button></td>
+															<?php endif; ?>
+														</tr>
+													<?php
+													}
+													
 												endforeach;
 											else : ?>
 												<tr>
@@ -279,8 +288,8 @@
 				<button type="button" class="btn-close" data-dismiss="modal" aria-label="Close">X</button>
 			</div>
 			<form id="updateCoaForm" action="<?= site_url('financial/update_report_per_coa') ?>" method="POST" enctype="multipart/form-data">
-				
-				<input type="hidden" name="redirect_to" value="<?= current_url() . '?' . http_build_query($_GET) ?>">				
+
+				<input type="hidden" name="redirect_to" value="<?= current_url() . '?' . http_build_query($_GET) ?>">
 				<div class="modal-body">
 					<div class="row">
 						<input type="hidden" name="id" id="update_id">

@@ -349,11 +349,11 @@
 
 								<div class="form-group mb-2">
 									<label class="small text-muted mb-1 font-weight-bold">Biaya Polis (Policy Cost)</label>
-									<input type="text" name="policy_cost" id="policy-cost" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" placeholder="0" required>
+									<input type="text" name="policy_cost" id="policy-cost" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" value="<?= number_format($placing['policy_cost'], 0, ',', '.') ?>" placeholder="0" required>
 								</div>
 								<div class="form-group mb-3">
 									<label class="small text-muted mb-1 font-weight-bold">Meterai (Stamp Duty)</label>
-									<input type="text" name="stamp_duty" id="stamp-duty" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" placeholder="0" required>
+									<input type="text" name="stamp_duty" id="stamp-duty" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" value="<?= number_format($placing['stamp_duty'], 0, ',', '.') ?>" placeholder="0" required>
 								</div>
 
 								<hr class="my-3">

@@ -36,15 +36,15 @@
 				<!-- 📌 CETAK/UNDUH DOKUMEN: Hanya bisa jika status sudah 'quoted' -->
 
 				<button type="button" class="btn btn-primary me-2" data-toggle="modal" data-target="#modal-pdf-clauses">
-					<?= tabler_icon('file-download') ?> Unduh PDF Resmi
+					<?= tabler_icon('file-download') ?> Unduh PDF
 				</button>
 				<?php if ($placing['status'] === 'quoted'): ?>
 					<!-- <button type="button" class="btn btn-primary me-2" data-toggle="modal" data-target="#modal-pdf-clauses">
 						<?= tabler_icon('file-download') ?> Unduh PDF Resmi
 					</button> -->
-					<a href="<?= base_url('asuransi/placing/print_word/' . $placing['id']) ?>" class="btn btn-pill btn-outline-info me-2">
+					<!-- <a href="<?= base_url('asuransi/placing/print_word/' . $placing['id']) ?>" class="btn btn-pill btn-outline-info me-2">
 						<?= tabler_icon('file-text') ?> Unduh Word (.docx)
-					</a>
+					</a> -->
 				<?php else: ?>
 					<!-- <span class="d-inline-block me-2" data-toggle="tooltip" data-placement="top" title="Placing belum bisa dicetak karena data Quotation belum dibuat/terisi">
 						<button class="btn btn-secondary me-2" disabled>

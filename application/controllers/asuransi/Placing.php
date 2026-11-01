@@ -647,9 +647,8 @@ class Placing extends BaseController
 
 		// SAKTI FIX: Tarik item menggunakan fungsi audit kepatuhan (join master_occupancies)
 		$data['items'] = $this->placing_m->getItemsForCompliance($id);
-
 		$data['placing']   = $placing;
-		$data['pageTitle'] = 'Input Approved Rate: ' . $placing['placing_no'];
+		$data['title'] = 'Input Approved Rate: ' . $placing['placing_no'];
 
 		$this->loadView('pages/asuransi/placing/approve', $data);
 	}
