@@ -264,6 +264,48 @@ $userRole = $this->authUser['role_name'] ?? '';
 					</div>
 				<?php endif; ?>
 
+				<?php if (!empty($eq_terms['applicable'])): ?>
+					<div class="card mb-3 shadow-sm">
+						<div class="card-header bg-light py-2">
+							<h3 class="card-title font-weight-bold m-0" style="font-size: 14px;">Ketentuan Gempa Bumi (OJK)</h3>
+						</div>
+						<div class="card-body py-2">
+							<table class="table table-sm table-borderless small mb-1">
+								<?php if (!empty($eq_terms['deductible'])): ?>
+									<tr>
+										<td width="220" class="text-muted px-0">Deductible</td>
+										<td class="px-0">
+											<strong><?= htmlspecialchars($eq_terms['deductible']['text']) ?></strong>
+											<div class="text-muted">Kategori <?= htmlspecialchars($eq_terms['deductible']['category']) ?> (<?= htmlspecialchars($eq_terms['deductible']['category_label']) ?>)</div>
+										</td>
+									</tr>
+								<?php endif; ?>
+								<?php if (!empty($eq_terms['bi'])): ?>
+									<tr>
+										<td class="text-muted px-0">Minimum Hari Business Interruption</td>
+										<td class="px-0">
+											<strong><?= htmlspecialchars($eq_terms['bi']['text']) ?></strong>
+											<div class="text-muted">Okupasi <?= htmlspecialchars($eq_terms['bi']['class_label']) ?></div>
+										</td>
+									</tr>
+								<?php endif; ?>
+								<?php if (!empty($eq_terms['tsi_usd_million'])): ?>
+									<tr>
+										<td class="text-muted px-0">Pita Nilai Pertanggungan</td>
+										<td class="px-0">
+											<?= htmlspecialchars($eq_terms['band_label']) ?>
+											(setara USD <?= number_format($eq_terms['tsi_usd_million'], 2, ',', '.') ?> juta<?= $eq_terms['currency'] !== 'USD' ? ', kurs acuan ' . number_format($eq_terms['usd_rate'], 2, ',', '.') . ' per USD' : '' ?>)
+										</td>
+									</tr>
+								<?php endif; ?>
+							</table>
+							<?php foreach (($eq_terms['notes'] ?? []) as $note): ?>
+								<div class="small text-warning"><?= htmlspecialchars($note) ?></div>
+							<?php endforeach; ?>
+						</div>
+					</div>
+				<?php endif; ?>
+
 				<?php if ($quote['payment_method'] === 'installment' && !empty($installments)): ?>
 					<div class="card mb-3 shadow-sm">
 						<div class="card-header bg-light py-2">

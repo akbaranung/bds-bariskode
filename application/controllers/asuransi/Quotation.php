@@ -374,7 +374,7 @@ class Quotation extends BaseController
 				$parsedExt[] = ['master' => $master, 'rate' => $rate, 'custom' => $custom, 'is_acc' => $isAcc, 'indemnity' => $indemnity];
 				$extRatesForOjk[] = ['name' => $master['name'], 'rate' => $rate, 'tariff_type' => $master['tariff_type'] ?? null];
 			}
-			$accumulatedRate = round($accumulatedRate, 9);
+			$accumulatedRate = round($accumulatedRate, 8);
 
 			// Pass 2: perluasan akumulasi (BI) memakai rate akumulasi; premi dikalikan pengali indemnity
 			foreach ($parsedExt as $pe) {

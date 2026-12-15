@@ -219,15 +219,9 @@ class Quotation_model extends CI_Model
 
 	public function getExtensions(int $quotationId): array
 	{
-		$exts = $this->db->order_by('sort_order')
-			->get_where('quotation_extensions', ['quotation_id' => $quotationId])->result_array();
-
-		foreach ($exts as &$e) {
-			$e['covers']   = $this->db->get_where('quotation_extension_covers', ['extension_id' => $e['id']])->result_array();
-			$e['subtotal'] = array_sum(array_column($e['covers'], 'premium_amount'));
-		}
-		unset($e);
-		return $exts;
+		return $this->db->order_by('sort_order')->order_by('id')
+			->get_where('quotation_extensions', ['quotation_id' => $quotationId])
+			->result_array();
 	}
 
 	/**
