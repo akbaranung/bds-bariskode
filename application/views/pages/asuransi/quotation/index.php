@@ -33,11 +33,26 @@
 				<form action="<?= base_url('asuransi/quotation') ?>" method="GET">
 					<div class="d-flex align-items-center justify-content-between">
 						<div class="text-muted">Daftar Nota Penawaran Premi Resmi OJK</div>
-						<div class="ms-auto text-muted">
-							Cari Data:
-							<div class="ms-2 d-inline-block">
-								<input type="text" name="search" class="form-control form-control-sm" value="<?= htmlspecialchars($search ?? '') ?>" placeholder="No. Quotation / Klien...">
-							</div>
+						<div class="ms-auto text-muted d-flex align-items-center">
+							<span class="me-2">Invoice:</span>
+							<select name="invoice_status" class="form-control form-control-sm w-auto" onchange="this.form.submit()">
+								<?php
+								$invOpts = [
+									''        => 'Semua',
+									'none'    => 'Belum Ada Invoice',
+									'draft'   => 'Draft (Menunggu Approval)',
+									'partial' => 'Sebagian Terbit',
+									'issued'  => 'Sudah Terbit',
+								];
+								foreach ($invOpts as $val => $label): ?>
+									<option value="<?= $val ?>" <?= ((string) ($invoice_status ?? '') === (string) $val) ? 'selected' : '' ?>><?= $label ?></option>
+								<?php endforeach; ?>
+							</select>
+							<span class="ms-3 me-2">Cari Data:</span>
+							<input type="text" name="search" class="form-control form-control-sm w-auto" value="<?= htmlspecialchars($search ?? '') ?>" placeholder="No. Quotation / Klien...">
+							<?php if (!empty($search) || !empty($invoice_status)): ?>
+								<a href="<?= base_url('asuransi/quotation') ?>" class="btn btn-sm btn-outline-secondary ms-2">Reset</a>
+							<?php endif; ?>
 						</div>
 					</div>
 				</form>
@@ -52,6 +67,7 @@
 								<th>Nama Nasabah (Client)</th>
 								<th>Jenis Jaminan (Cover)</th>
 								<th width="100" class="text-center">Status</th>
+								<th width="110" class="text-center">Invoice</th>
 								<th class="text-end">Amount Tagihan</th>
 								<th>Perekam / Log Berkas</th>
 							</tr>
@@ -59,7 +75,7 @@
 						<tbody>
 							<?php if (empty($quotations)): ?>
 								<tr>
-									<td colspan="7" class="text-center text-muted py-4">Belum ada dokumen penawaran quotation terekam.</td>
+									<td colspan="8" class="text-center text-muted py-4">Tidak ada dokumen penawaran quotation yang sesuai.</td>
 								</tr>
 							<?php else: ?>
 								<?php $no = $offset + 1; ?>
@@ -104,14 +120,35 @@
 											?>
 										</td>
 
+										<td class="text-center">
+											<?php
+											switch ($q['invoice_state'] ?? 'none') {
+												case 'issued':
+													echo '<span class="badge bg-success text-white font-weight-bold">Terbit</span>';
+													break;
+												case 'partial':
+													echo '<span class="badge bg-info text-white font-weight-bold">Sebagian</span>';
+													break;
+												case 'draft':
+													echo '<span class="badge bg-warning text-white font-weight-bold">Draft</span>';
+													break;
+												default:
+													echo '<span class="badge bg-secondary-lt font-weight-bold">Belum</span>';
+											}
+											?>
+										</td>
+
 										<td class="text-end font-monospace font-weight-bold text-dark">
 											Bill: <?= $curr ?> <?= number_format($q['total_amount'], 2, ',', '.') ?>
 											<div class="small text-muted">TSI <?= $curr ?> <?= number_format($q['total_sum_insured'], 2, ',', '.') ?></div>
+											<?php if (($q['payment_method'] ?? '') === 'installment'): ?>
+												<div class="small text-warning font-weight-bold">Cicilan <?= (int) ($q['installment_count'] ?? 0) ?>x</div>
+											<?php endif; ?>
 										</td>
 
 
 										<td>
-											<div class="font-weight-medium text-dark small"><?= htmlspecialchars($q['creator_name'] ?? 'System') ?></div>
+											<div class="font-weight-medium text-dark small"><?= htmlspecialchars($q['creator_username'] ?? 'System') ?></div>
 											<div class="small text-muted" style="font-size: 85%;"><?= date('d/m/Y H:i', strtotime($q['created_at'])) ?></div>
 										</td>
 									</tr>

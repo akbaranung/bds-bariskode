@@ -35,6 +35,29 @@
 
 			<form action="<?= base_url('asuransi/quotation/store') ?>" method="POST" id="form-quotation">
 				<input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+				<?php
+				$scheme           = $placing['tariff_scheme'] ?? 'none';
+				$ojk              = $ojk ?? ['active' => false, 'scheme' => $scheme, 'items' => [], 'eq_ext' => null, 'errors' => []];
+				$ojkWaived        = !empty($placing['ojk_override_reason']);   // placing disahkan dengan pengecualian tarif OJK
+				$isFireProduct    = ($scheme === 'fire');                      // batas tarif per okupasi
+				$isEqProduct      = ($scheme === 'earthquake');                // rate item = tarif OJK gempa bumi
+				$enforceItemRange = $isFireProduct || ($isEqProduct && empty($ojk['errors']) && !$ojkWaived);
+				?>
+				<?php if (!empty($ojk['active']) && !empty($ojk['errors']) && !$ojkWaived): ?>
+					<div class="alert alert-warning">
+						<strong>Tarif OJK gempa bumi belum bisa dihitung:</strong>
+						<ul class="mb-1">
+							<?php foreach ($ojk['errors'] as $err): ?>
+								<li><?= htmlspecialchars($err) ?></li>
+							<?php endforeach; ?>
+						</ul>
+						Lengkapi data lewat <strong>Edit Placing</strong> (placing akan kembali ke status Diajukan dan perlu disahkan ulang).
+					</div>
+				<?php elseif ($ojkWaived): ?>
+					<div class="alert alert-info">
+						Placing ini disahkan dengan <strong>pengecualian tarif OJK</strong>: <?= htmlspecialchars($placing['ojk_override_reason']) ?>
+					</div>
+				<?php endif; ?>
 				<input type="hidden" name="client_id" value="<?= $placing['client_id'] ?>">
 				<input type="hidden" name="placing_slip_id" value="<?= $placing['id'] ?>">
 				<input type="hidden" name="type_of_cover" value="<?= $placing['type_of_cover'] ?>">
@@ -109,14 +132,16 @@
 											</tr>
 										</thead>
 										<tbody>
-											<?php
-											$typeOfCoverUpper = strtoupper($placing['type_of_cover'] ?? '');
-											$isFireProduct    = (strpos($typeOfCoverUpper, 'FIRE') !== false || strpos($typeOfCoverUpper, 'PROPERTY') !== false || strpos($typeOfCoverUpper, 'PAR') !== false);
-											?>
 											<?php foreach ($items as $idx => $item): ?>
+												<?php
+												$eqExp = $ojk['items'][$item['id']] ?? null;
+												if ($isEqProduct && $eqExp && !$ojkWaived) {
+													$item['min_limit'] = $item['max_limit'] = $eqExp['percent']; // gempa bumi: rate = tarif OJK
+												}
+												?>
 												<tr class="compliance-row">
 													<td>
-														<strong class="text-dark">[<?= $item['occupancy_code'] ?>]</strong>
+														<strong class="text-dark"><?= !empty($item['occupancy_code']) ? '[' . htmlspecialchars($item['occupancy_code']) . ']' : '<span class="text-muted">Tanpa kode okupasi</span>' ?></strong>
 														<div class="small text-muted text-truncate" style="max-width: 280px;"><?= $item['ojk_description'] ?></div>
 														<input type="hidden" name="items[<?= $item['id'] ?>][occupancy_code]" value="<?= $item['occupancy_code'] ?>">
 														<input type="hidden" name="items[<?= $item['id'] ?>][interest_insured]" value="<?= htmlspecialchars($item['interest_insured']) ?>">
@@ -131,13 +156,16 @@
 													<td class="align-middle">
 														<input type="number" name="items[<?= $item['id'] ?>][rate_percentage]"
 															class="form-control form-control-sm text-right font-monospace font-weight-bold input-rate-ojk text-primary"
-															data-index="<?= $idx ?>" value="<?= number_format($item['rate_percentage'], 4, '.', '') ?>" step="0.0001" min="0">
+															data-index="<?= $idx ?>" value="<?= format_rate_input($item['rate_percentage']) ?>" step="any" min="0">
 														<div class="text-danger font-weight-bold mt-1 error-msg-ojk" id="err-<?= $idx ?>" style="font-size: 11px; display:none;"></div>
 													</td>
 													<td class="text-center align-middle font-monospace small text-muted">
-														<?php if ($isFireProduct): ?>
-															<span class="text-danger"><?= number_format((float)$item['min_limit'], 2, ',', '.') ?>%</span><br>s/d<br>
-															<span class="text-danger"><?= number_format((float)$item['max_limit'], 2, ',', '.') ?>%</span>
+														<?php if ($isEqProduct && $eqExp && !$ojkWaived): ?>
+															<span class="text-danger"><?= format_rate_display($eqExp['percent']) ?>%</span>
+															<div style="font-size: 75%;"><?= htmlspecialchars($eqExp['label']) ?></div>
+														<?php elseif ($isFireProduct): ?>
+															<span class="text-danger"><?= format_rate_display((float)$item['min_limit']) ?>%</span><br>s/d<br>
+															<span class="text-danger"><?= format_rate_display((float)$item['max_limit']) ?>%</span>
 														<?php else: ?>
 															<span class="badge bg-blue-lt text-blue font-weight-bold">Bebas</span>
 														<?php endif; ?>
@@ -270,6 +298,69 @@
 								Total Akumulasi Share: 100.00%
 							</div>
 						</div>
+						<?php if (!empty($extensions)): ?>
+							<div class="card mb-3" id="card-extensions">
+								<div class="card-header">
+									<h5 class="card-title">Perluasan Jaminan (dari Placing <?= htmlspecialchars($placing['placing_no']) ?>)</h5>
+								</div>
+								<div class="table-responsive">
+									<table class="table card-table table-vcenter small">
+										<thead class="thead-light text-uppercase">
+											<tr>
+												<th>Nama Perluasan</th>
+												<th width="130" class="text-end">Rate (%)</th>
+												<th width="200" class="text-end">Nilai Custom</th>
+												<th width="170" class="text-end">Premi</th>
+											</tr>
+										</thead>
+										<tbody>
+											<?php foreach ($extensions as $i => $e): ?>
+												<tr class="ext-cover-row" data-bi="<?= $e['is_bi'] ? '1' : '0' ?>" data-f1="<?= (float) ($e['indemnity_factor_1'] ?? 100) ?>" data-f2="<?= (float) ($e['indemnity_factor_2'] ?? 100) ?>" <?= (($e['tariff_type'] ?? null) === 'earthquake' && !empty($ojk['eq_ext']) && !$ojkWaived) ? 'data-oj-min="' . $ojk['eq_ext']['min'] . '" data-oj-max="' . $ojk['eq_ext']['max'] . '"' : '' ?>>
+													<td class="font-weight-bold">
+														<?= htmlspecialchars($e['name']) ?>
+														<?php if (($e['tariff_type'] ?? null) === 'earthquake' && !empty($ojk['eq_ext']) && !$ojkWaived): ?>
+															<div class="small text-muted font-weight-normal">
+																Tarif OJK gempa bumi:
+																<?php if (abs($ojk['eq_ext']['max'] - $ojk['eq_ext']['min']) < 0.000001): ?>
+																	harus <?= format_rate_display($ojk['eq_ext']['min']) ?>%
+																<?php else: ?>
+																	<?= format_rate_display($ojk['eq_ext']['min']) ?>% s/d <?= format_rate_display($ojk['eq_ext']['max']) ?>%
+																<?php endif; ?>
+																<br><?= htmlspecialchars($ojk['eq_ext']['label']) ?>
+															</div>
+															<div class="small text-danger fw-bold ext-oj-msg" style="display:none"></div>
+														<?php endif; ?>
+														<?php if ($e['is_bi']): ?>
+															<span class="badge bg-purple-lt text-purple ms-1">rate = jumlah rate item + perluasan lain</span>
+															<?php if (!empty($e['indemnity_label'])): ?>
+																<div class="small text-muted">Indemnity: <?= htmlspecialchars($e['indemnity_label']) ?> (<?= (float) $e['indemnity_factor_1'] ?>% x <?= (float) $e['indemnity_factor_2'] ?>%)</div>
+															<?php endif; ?>
+														<?php endif; ?>
+														<input type="hidden" name="extensions[<?= $i ?>][master_extension_id]" value="<?= (int) $e['master_extension_id'] ?>">
+														<input type="hidden" name="extensions[<?= $i ?>][indemnity_id]" value="<?= (int) ($e['indemnity_id'] ?? 0) ?>">
+													</td>
+													<td>
+														<input type="number" step="any" min="0" <?= $e['is_bi'] ? 'readonly' : '' ?> class="form-control form-control-sm text-end ext-rate <?= $e['is_bi'] ? 'bg-light' : '' ?>"
+															name="extensions[<?= $i ?>][rate_percentage]"
+															value="<?= $e['has_rate'] ? format_rate_input($e['rate_percentage']) : '0' ?>">
+													</td>
+													<td>
+														<input type="number" step="0.01" min="0" class="form-control form-control-sm text-end ext-custom"
+															name="extensions[<?= $i ?>][custom_value]"
+															value="<?= !empty($e['custom_value']) ? number_format($e['custom_value'], 2, '.', '') : '' ?>"
+															placeholder="Kosong = total TSI">
+													</td>
+													<td class="text-end font-monospace ext-premi">0,00</td>
+												</tr>
+											<?php endforeach; ?>
+										</tbody>
+									</table>
+								</div>
+								<div class="card-footer text-right font-weight-bold">
+									Total Premi Perluasan: <span id="txt-ext-total">0,00</span>
+								</div>
+							</div>
+						<?php endif; ?>
 						<div class="card">
 							<div class="card-header">
 								<h5 class="card-title">Daftar Klausul Perluasan & Syarat Khusus (Clauses & Extensions)</h5>
@@ -418,7 +509,9 @@
 		let discountMode = 'percentage';
 		let lastTotalPremiumGross = 0;
 		const currencyCode = <?= json_encode($curr) ?>;
-		const isFireProduct = <?= json_encode($isFireProduct) ?>;
+		const isFireProduct = <?= json_encode($enforceItemRange) ?>; // guard rentang rate item (fire & gempa bumi)
+		const isEqGuard = <?= json_encode($isEqProduct && $enforceItemRange) ?>; // gempa bumi: rate 0 pun salah
+		const OJK_TOL = 0.000001;
 
 		const masterInsurersRaw = `<?php foreach ($insurers_list as $ins): ?><?php if (strtoupper($ins['name']) !== 'FIRST CLASS INSURANCE'): ?><option value="<?= $ins['id'] ?>"><?= htmlspecialchars($ins['name']) ?></option><?php endif; ?><?php endforeach; ?>`;
 
@@ -457,7 +550,7 @@
 			let minLimit = parseFloat(row.find('.limit-min').val()) || 0;
 			let maxLimit = parseFloat(row.find('.limit-max').val()) || 0;
 
-			if (isFireProduct && rateInput > 0 && (rateInput < minLimit || rateInput > maxLimit)) {
+			if (isFireProduct && (rateInput > 0 || isEqGuard) && (rateInput < minLimit - OJK_TOL || rateInput > maxLimit + OJK_TOL)) {
 				row.addClass('table-danger');
 				errMsg.html('Batas OJK Melanggar!').show();
 			} else {
@@ -474,6 +567,46 @@
 			return parseFloat(clean) || 0;
 		}
 
+		function calcExtensions(totalSumInsured) {
+			const f = new Intl.NumberFormat(currencyCode === 'USD' ? 'en-US' : 'id-ID', {
+				minimumFractionDigits: 2,
+				maximumFractionDigits: 2
+			});
+			// Rate Business Interruption = jumlah rate SEMUA item + rate perluasan lain
+			let acc = 0;
+			$('.input-rate-ojk').each(function() {
+				acc += parseFloat($(this).val()) || 0;
+			});
+			$('.ext-cover-row[data-bi="0"] .ext-rate').each(function() {
+				acc += parseFloat($(this).val()) || 0;
+			});
+			acc = parseFloat(acc.toFixed(9));
+			const accStr = acc === 0 ? '0' : acc.toFixed(9).replace(/\.?0+$/, '');
+			$('.ext-cover-row[data-bi="1"] .ext-rate').val(accStr);
+
+			let total = 0;
+			$('.ext-cover-row').each(function() {
+				const rate = parseFloat($(this).find('.ext-rate').val()) || 0;
+				const custom = parseFloat($(this).find('.ext-custom').val()) || 0;
+				// premi BI = basis x rate% x (pengali 1/100) x (pengali 2/100); perluasan lain pengali 1
+				const factor = $(this).data('bi') == 1 ? (($(this).data('f1') || 100) / 100) * (($(this).data('f2') || 100) / 100) : 1;
+				const premi = Math.round(((custom > 0 ? custom : totalSumInsured) * rate / 100 * factor) * 100) / 100;
+
+				// tarif OJK gempa bumi pada perluasan: rate harus di dalam [min, max]
+				if ($(this).attr('data-oj-min') !== undefined) {
+					const ojMin = parseFloat($(this).attr('data-oj-min'));
+					const ojMax = parseFloat($(this).attr('data-oj-max'));
+					const bad = rate < ojMin - OJK_TOL || rate > ojMax + OJK_TOL;
+					$(this).toggleClass('table-danger', bad);
+					$(this).find('.ext-oj-msg').toggle(bad).text(bad ? 'Rate melanggar tarif OJK (' + ojMin + '% s/d ' + ojMax + '%).' : '');
+				}
+				$(this).find('.ext-premi').text(f.format(premi));
+				total += premi;
+			});
+			$('#txt-ext-total').text(f.format(total));
+			return total;
+		}
+
 		function calculateGrandTotal() {
 			let totalSumInsured = 0;
 			let totalPremiumGross = 0;
@@ -485,6 +618,9 @@
 				totalSumInsured += si;
 				totalPremiumGross += (si * rate) / 100;
 			});
+
+			// Premi perluasan ikut masuk gross (diskon, brokerage, sindikasi, cicilan memakai angka ini)
+			totalPremiumGross += calcExtensions(totalSumInsured);
 
 			let brokerageFeePct = parseFloat($('#brokerage-fee-pct').val()) || 0;
 			let isCutsBrokerage = $('#is-discount-cuts-brokerage').is(':checked');
@@ -660,7 +796,7 @@
 			validateAndLockSystem();
 		});
 
-		$(document).on('input keyup change', '.input-rate-ojk, .term-pct, #discount-pct, #discount-nominal, #brokerage-fee-pct, #is-discount-cuts-brokerage, #is-pph, .calc-trigger', function() {
+		$(document).on('input keyup change', '.input-rate-ojk, .ext-rate, .ext-custom, .term-pct, #discount-pct, #discount-nominal, #brokerage-fee-pct, #is-discount-cuts-brokerage, #is-pph, .calc-trigger', function() {
 			if ($(this).hasClass('input-rate-ojk')) {
 				checkAndCalculateRow($(this));
 			}

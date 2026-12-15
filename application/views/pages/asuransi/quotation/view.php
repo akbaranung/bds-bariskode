@@ -85,6 +85,9 @@ $userRole = $this->authUser['role_name'] ?? '';
 								<div class="mb-3">
 									<label class="form-label text-muted small mb-0">Jenis Penutupan (Type of Cover)</label>
 									<div class="font-weight-bold text-dark"><?= htmlspecialchars($quote['type_of_cover']) ?></div>
+									<?php if (!empty($flexas)): ?>
+										<div class="small font-weight-bold text-warning"><?= htmlspecialchars($flexas) ?></div>
+									<?php endif; ?>
 									<?php if (!empty($quote['extended_type_of_cover'])): ?>
 										<div class="small text-info font-weight-bold">Perluasan: <?= htmlspecialchars($quote['extended_type_of_cover']) ?></div>
 									<?php endif; ?>
@@ -99,7 +102,7 @@ $userRole = $this->authUser['role_name'] ?? '';
 									<label class="form-label text-muted small mb-0">Metode Pembayaran Premi</label>
 									<div>
 										<?php if ($quote['payment_method'] === 'installment'): ?>
-											<span class="badge badge-pill badge-warning font-weight-bold px-2 py-1 text-dark" style="font-size: 11px;">INSTALLMENT (BERTAHAP)</span>
+											<span class="badge badge-pill badge-warning font-weight-bold px-2 py-1 text-dark" style="font-size: 11px;">INSTALLMENT (BERTAHAP)<?= !empty($installments) ? ' &middot; ' . count($installments) . 'x' : '' ?></span>
 										<?php else: ?>
 											<span class="badge badge-pill badge-success font-weight-bold px-2 py-1 text-white" style="font-size: 11px;">LUNAS TEMPO (FULL PAYMENT)</span>
 										<?php endif; ?>
@@ -188,7 +191,7 @@ $userRole = $this->authUser['role_name'] ?? '';
 							<tbody>
 								<?php foreach ($items as $item): ?>
 									<tr>
-										<td class="font-weight-bold align-middle text-purple">[<?= htmlspecialchars($item['occupancy_code']) ?>]</td>
+										<td class="font-weight-bold align-middle text-purple">[<?= $item['occupancy_code'] ?  htmlspecialchars($item['occupancy_code']) : '-' ?>]</td>
 										<td>
 											<div class="font-weight-bold text-dark"><?= htmlspecialchars($item['interest_insured']) ?></div>
 											<div class="small text-muted text-truncate" style="max-width: 320px;"><?= htmlspecialchars($item['risk_location']) ?></div>
@@ -197,7 +200,7 @@ $userRole = $this->authUser['role_name'] ?? '';
 											<?= number_format($item['sum_insured'], 2, ',', '.') ?>
 										</td>
 										<td class="text-center font-monospace font-weight-bold align-middle text-primary">
-											<?= number_format($item['rate_percentage'], 6, '.', '') ?>%
+											<?= format_rate_display($item['rate_percentage']) ?>%
 										</td>
 										<td class="text-right font-monospace font-weight-bold align-middle text-dark">
 											<?= number_format($item['premium_amount'], 2, ',', '.') ?>
@@ -209,10 +212,62 @@ $userRole = $this->authUser['role_name'] ?? '';
 					</div>
 				</div>
 
+				<?php if (!empty($extensions)): ?>
+					<div class="card mb-3 shadow-sm">
+						<div class="card-header bg-light py-2">
+							<h3 class="card-title font-weight-bold m-0" style="font-size: 14px;">Perluasan Jaminan (Extended Coverage)</h3>
+						</div>
+						<div class="table-responsive">
+							<table class="table card-table table-bordered table-vcenter text-nowrap" style="font-size: 12px;">
+								<thead class="bg-light">
+									<tr>
+										<th>Nama Perluasan</th>
+										<th class="text-right">Basis Nilai (<?= $curr ?>)</th>
+										<th class="text-center">Rate (%)</th>
+										<th class="text-right">Premi Perluasan (<?= $curr ?>)</th>
+									</tr>
+								</thead>
+								<tbody>
+									<?php $totalExtPremView = 0; ?>
+									<?php foreach ($extensions as $e): ?>
+										<?php $totalExtPremView += (float) $e['premium_amount']; ?>
+										<tr>
+											<td>
+												<div class="font-weight-bold text-dark"><?= htmlspecialchars($e['name']) ?></div>
+												<?php if (!empty($e['indemnity_label'])): ?>
+													<div class="small text-muted">Indemnity: <?= htmlspecialchars($e['indemnity_label']) ?> (<?= (float) $e['indemnity_factor_1'] ?>% x <?= (float) $e['indemnity_factor_2'] ?>%)</div>
+												<?php endif; ?>
+											</td>
+											<td class="text-right font-monospace font-weight-bold align-middle">
+												<?= number_format($e['base_value'], 2, ',', '.') ?>
+												<?php if (!empty($e['custom_value'])): ?>
+													<span class="badge bg-blue-lt text-blue ms-1">custom</span>
+												<?php endif; ?>
+											</td>
+											<td class="text-center font-monospace font-weight-bold align-middle text-primary">
+												<?= format_rate_display($e['rate_percentage']) ?>%
+											</td>
+											<td class="text-right font-monospace font-weight-bold align-middle text-dark">
+												<?= number_format($e['premium_amount'], 2, ',', '.') ?>
+											</td>
+										</tr>
+									<?php endforeach; ?>
+								</tbody>
+								<tfoot>
+									<tr class="bg-light font-weight-bold">
+										<td colspan="3" class="text-right">TOTAL PREMI PERLUASAN</td>
+										<td class="text-right font-monospace text-primary"><?= number_format($totalExtPremView, 2, ',', '.') ?></td>
+									</tr>
+								</tfoot>
+							</table>
+						</div>
+					</div>
+				<?php endif; ?>
+
 				<?php if ($quote['payment_method'] === 'installment' && !empty($installments)): ?>
 					<div class="card mb-3 shadow-sm">
 						<div class="card-header bg-light py-2">
-							<h3 class="card-title font-weight-bold m-0" style="font-size: 14px;">Installment Breakdown</h3>
+							<h3 class="card-title font-weight-bold m-0" style="font-size: 14px;">Installment Breakdown (<?= count($installments) ?> kali)</h3>
 						</div>
 						<div class="table-responsive">
 							<table class="table card-table table-bordered table-vcenter" style="font-size: 12px;">

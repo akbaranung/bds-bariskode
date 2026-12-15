@@ -339,3 +339,45 @@ if (!function_exists('can')) {
         return in_array("{$module}.{$action}", $permissions, true);
     }
 }
+
+/**
+ * Format rate percentage for HTML <input type="number" step="any"> without trailing zeros.
+ * Example: 0.075000 -> "0.075", 0.123456 -> "0.123456", 0 -> "0"
+ */
+if (!function_exists('format_rate_input')) {
+    function format_rate_input($rate, int $maxDecimals = 9): string
+    {
+        if ($rate === null || $rate === '') {
+            return '';
+        }
+        $formatted = number_format((float) $rate, $maxDecimals, '.', '');
+        $trimmed   = rtrim(rtrim($formatted, '0'), '.');
+        return ($trimmed === '' || $trimmed === '-0') ? '0' : $trimmed;
+    }
+}
+
+/**
+ * Format rate percentage for display with dynamic decimals (trims trailing zeros down to $minDecimals).
+ * Example: 0.075 -> "0,075", 0.15 -> "0,15", 0.123456 -> "0,123456", 2 -> "2,00"
+ */
+if (!function_exists('format_rate_display')) {
+    function format_rate_display($rate, int $minDecimals = 2, int $maxDecimals = 9, string $decSep = ',', string $thouSep = '.'): string
+    {
+        if ($rate === null || $rate === '') {
+            return $minDecimals > 0 ? ('0' . $decSep . str_repeat('0', $minDecimals)) : '0';
+        }
+        $num       = (float) $rate;
+        $isNeg     = $num < 0;
+        $formatted = number_format(abs($num), $maxDecimals, '.', '');
+        $parts     = explode('.', $formatted);
+        $intPart   = (int) $parts[0];
+        $decPart   = isset($parts[1]) ? rtrim($parts[1], '0') : '';
+
+        if (strlen($decPart) < $minDecimals) {
+            $decPart = str_pad($decPart, $minDecimals, '0');
+        }
+
+        $intFormatted = ($isNeg ? '-' : '') . number_format($intPart, 0, '', $thouSep);
+        return $decPart !== '' ? ($intFormatted . $decSep . $decPart) : $intFormatted;
+    }
+}

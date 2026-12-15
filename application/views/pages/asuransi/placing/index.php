@@ -1,4 +1,3 @@
-<!-- app/pages/placing/index.php -->
 <div class="page-header d-print-none">
 	<div class="container-fluid">
 		<div class="row g-2 align-items-center">
@@ -43,11 +42,27 @@
 				<form action="<?= base_url('asuransi/placing') ?>" method="GET">
 					<div class="d-flex align-items-center justify-content-between">
 						<div class="text-muted">Daftar Berkas Pengajuan Risiko Asuransi</div>
-						<div class="ms-auto text-muted">
-							Cari Berkas:
-							<div class="ms-2 d-inline-block">
-								<input type="text" name="search" class="form-control form-control-sm" value="<?= htmlspecialchars($search ?? '') ?>" placeholder="No. Placing / Klien...">
-							</div>
+						<div class="ms-auto text-muted d-flex align-items-center">
+							<span class="me-2">Invoice:</span>
+							<select name="invoice_status" class="form-control form-control-sm w-auto" onchange="this.form.submit()">
+								<?php
+								$invOpts = [
+									''             => 'Semua',
+									'no_quotation' => 'Belum Jadi Quotation',
+									'quoted'       => 'Sudah Quotation, Belum Invoice',
+									'draft'        => 'Invoice Draft (Menunggu Approval)',
+									'partial'      => 'Invoice Sebagian Terbit',
+									'issued'       => 'Invoice Sudah Terbit',
+								];
+								foreach ($invOpts as $val => $label): ?>
+									<option value="<?= $val ?>" <?= ((string) ($invoice_status ?? '') === (string) $val) ? 'selected' : '' ?>><?= $label ?></option>
+								<?php endforeach; ?>
+							</select>
+							<span class="ms-3 me-2">Cari Berkas:</span>
+							<input type="text" name="search" class="form-control form-control-sm w-auto" value="<?= htmlspecialchars($search ?? '') ?>" placeholder="No. Placing / Klien...">
+							<?php if (!empty($search) || !empty($invoice_status)): ?>
+								<a href="<?= base_url('asuransi/placing') ?>" class="btn btn-sm btn-outline-secondary ms-2">Reset</a>
+							<?php endif; ?>
 						</div>
 					</div>
 				</form>
@@ -63,13 +78,14 @@
 							<th>Jenis Jaminan (Cover)</th>
 							<th>Target Asuransi (Insurer)</th>
 							<th width="100">Status</th>
+							<th width="120" class="text-center">Invoice</th>
 							<th width="80" class="text-center">Aksi</th>
 						</tr>
 					</thead>
 					<tbody>
 						<?php if (empty($placings)): ?>
 							<tr>
-								<td colspan="8" class="text-center text-muted py-4">Belum ada data berkas placing slip terekam.</td>
+								<td colspan="8" class="text-center text-muted py-4">Tidak ada berkas placing slip yang sesuai.</td>
 							</tr>
 						<?php else: ?>
 							<?php $no = $offset + 1; ?>
@@ -114,6 +130,29 @@
 										<?php else: ?>
 											<span class="badge bg-info text-white"><?= htmlspecialchars($p['status']) ?></span>
 										<?php endif; ?>
+									</td>
+									<td class="text-center">
+										<?php
+										switch ($p['invoice_state'] ?? '') {
+											case 'issued':
+												echo '<span class="badge bg-success text-white font-weight-bold">Terbit</span>';
+												break;
+											case 'partial':
+												echo '<span class="badge bg-info text-white font-weight-bold">Sebagian</span>';
+												break;
+											case 'draft':
+												echo '<span class="badge bg-warning text-white font-weight-bold">Draft</span>';
+												break;
+											case 'quoted':
+												echo '<span class="badge bg-primary-lt font-weight-bold">Belum Invoice</span>';
+												break;
+											case 'no_quotation':
+												echo '<span class="badge bg-secondary-lt font-weight-bold">Belum Quotation</span>';
+												break;
+											default:
+												echo '<span class="text-muted">-</span>';
+										}
+										?>
 									</td>
 									<td class="text-center">
 										<a href="<?= base_url('asuransi/placing/view/' . $p['id']) ?>" class="btn btn-sm btn-outline-info">

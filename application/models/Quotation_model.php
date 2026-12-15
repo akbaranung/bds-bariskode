@@ -9,9 +9,11 @@ class Quotation_model extends CI_Model
 	/**
 	 * Menarik daftar penawaran (Quotation) dengan filter cabang (Branch Isolation) & pencarian
 	 */
-	public function getData(int $limit, int $offset, ?string $search = null, ?int $branchId = null): array
+	public function getData(int $limit, int $offset, ?string $search = null, ?int $branchId = null, ?string $invoiceState = null): array
 	{
 		$this->db->select('q.*, c.name as client_name, u.nama as creator_username')
+			->select($this->invoiceStateSql() . ' AS invoice_state', false)
+			->select('(SELECT COUNT(*) FROM quotation_installments qi WHERE qi.quotation_id = q.id) AS installment_count', false)
 			->from('quotations q')
 			->join('clients c', 'c.id = q.client_id')
 			->join('users u', 'u.id = q.created_by')
@@ -21,6 +23,8 @@ class Quotation_model extends CI_Model
 		if ($branchId !== null) {
 			$this->db->where('q.branch_id', $branchId);
 		}
+
+		$this->applyInvoiceFilter($invoiceState);
 
 		if (!empty($search)) {
 			$this->db->group_start()
@@ -39,7 +43,7 @@ class Quotation_model extends CI_Model
 	/**
 	 * Menghitung total data penawaran untuk keperluan limitasi halaman pagination
 	 */
-	public function countData(?string $search = null, ?int $branchId = null): int
+	public function countData(?string $search = null, ?int $branchId = null, ?string $invoiceState = null): int
 	{
 		$this->db->from('quotations q')
 			->join('clients c', 'c.id = q.client_id')
@@ -48,6 +52,8 @@ class Quotation_model extends CI_Model
 		if ($branchId !== null) {
 			$this->db->where('q.branch_id', $branchId);
 		}
+
+		$this->applyInvoiceFilter($invoiceState);
 
 		if (!empty($search)) {
 			$this->db->group_start()
@@ -65,9 +71,10 @@ class Quotation_model extends CI_Model
 	public function getById(int $id): ?array
 	{
 		// 1. Ambil data induk penawaran
-		$quotation = $this->db->select('q.*, c.name as client_name, c.code as client_code, c.address as client_address')
+		$quotation = $this->db->select('q.*, c.name as client_name, c.code as client_code, c.address as client_address, u.nama as created_by_name')
 			->from('quotations q')
 			->join('clients c', 'c.id = q.client_id')
+			->join('users u', 'u.id = q.created_by')
 			->where('q.id', $id)
 			->where('q.deleted_at', null)
 			->get()
@@ -208,5 +215,50 @@ class Quotation_model extends CI_Model
 
 		// Bungkus angka agar berformat 4 digit string, misal angka 5 jadi '0005'
 		return $prefix . sprintf('%04d', $nextNumber);
+	}
+
+	public function getExtensions(int $quotationId): array
+	{
+		$exts = $this->db->order_by('sort_order')
+			->get_where('quotation_extensions', ['quotation_id' => $quotationId])->result_array();
+
+		foreach ($exts as &$e) {
+			$e['covers']   = $this->db->get_where('quotation_extension_covers', ['extension_id' => $e['id']])->result_array();
+			$e['subtotal'] = array_sum(array_column($e['covers'], 'premium_amount'));
+		}
+		unset($e);
+		return $exts;
+	}
+
+	/**
+	 * Status invoice turunan dari tabel invoices (BUKAN dari quotations.status).
+	 *
+	 * none    : belum ada invoice aktif (belum di-confirm atau semua invoice dibatalkan)
+	 * draft   : ada invoice, tetapi semuanya masih DRAFT (menunggu approval finance)
+	 * partial : sebagian termin sudah terbit
+	 * issued  : seluruh termin sudah terbit
+	 *
+	 * "Terbit" = invoice tidak soft-delete dan statusnya bukan 'draft' / 'cancelled'.
+	 */
+	private function invoiceStateSql(): string
+	{
+		$active = "(SELECT COUNT(*) FROM invoices i WHERE i.quotation_id = q.id AND i.deleted_at IS NULL AND i.status <> 'cancelled')";
+		$issued = "(SELECT COUNT(*) FROM invoices i WHERE i.quotation_id = q.id AND i.deleted_at IS NULL AND i.status NOT IN ('draft','cancelled'))";
+		$terms  = "(SELECT COUNT(*) FROM quotation_installments qi WHERE qi.quotation_id = q.id)";
+
+		return "CASE
+			WHEN {$issued} >= 1 AND {$issued} >= {$terms} THEN 'issued'
+			WHEN {$issued} >= 1 THEN 'partial'
+			WHEN {$active} >= 1 THEN 'draft'
+			ELSE 'none'
+		END";
+	}
+
+	private function applyInvoiceFilter(?string $state): void
+	{
+		if (!in_array($state, ['none', 'draft', 'partial', 'issued'], true)) {
+			return;
+		}
+		$this->db->where($this->invoiceStateSql() . ' = ' . $this->db->escape($state), null, false);
 	}
 }

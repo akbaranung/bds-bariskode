@@ -395,6 +395,9 @@ function money2($v)
 							<strong class="text-dark d-block"><?= htmlspecialchars($invoice['insurer_name'] ?? '-') ?></strong>
 							<?php if (!empty($invoice['type_of_cover'])): ?>
 								<span class="badge badge-light text-primary mt-1"><?= htmlspecialchars($invoice['type_of_cover']) ?></span>
+								<?php if (!empty($flexas)): ?>
+									<span class="badge badge-warning mt-1"><?= htmlspecialchars($flexas) ?></span>
+								<?php endif; ?>
 							<?php endif; ?>
 						</div>
 					</div>
@@ -498,7 +501,8 @@ function money2($v)
 											foreach ($co_insurers as $co):
 												$coId       = (int)($co['id'] ?? 0);
 												$settlement = $co_settlements[$coId] ?? [];
-												$sharePct   = (float)($settlement['share_percentage'] ?? $co['share_percentage'] ?? 0);
+												// $sharePct   = (float)($settlement['share_percentage'] ?? $co['share_percentage'] ?? 0);
+												$sharePct   = $co['share_percentage'];
 												$coGross    = (float)($settlement['gross'] ?? 0);
 												$coNet      = (float)($settlement['settlement'] ?? 0);
 												$sumSharePct += $sharePct;

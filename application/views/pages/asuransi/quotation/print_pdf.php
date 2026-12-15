@@ -1,6 +1,9 @@
 <!-- asuransi/quotation/print_pdf.php -->
 
-<?php $curr = htmlspecialchars($quote['currency'] ?? 'IDR'); ?>
+<?php
+$curr       = htmlspecialchars($quote['currency'] ?? 'IDR');
+$extensions = $extensions ?? [];
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -300,8 +303,13 @@
 			<td class="info-colon">:</td>
 			<td class="info-value">
 				<?= htmlspecialchars($quote['type_of_cover']) ?>
-				<?php if (!empty($quote['extended_type_of_cover'])): ?>
-					<br><span style="font-weight: normal; color: #555; font-size: 10px;">Perluasan: <?= htmlspecialchars($quote['extended_type_of_cover']) ?></span>
+				<?php
+				$extLabel = !empty($extensions)
+					? implode(', ', array_column($extensions, 'name'))
+					: ($quote['extended_type_of_cover'] ?? '');
+				?>
+				<?php if (!empty($extLabel)): ?>
+					<br><span style="font-weight: normal; color: #555; font-size: 10px;">Perluasan: <?= htmlspecialchars($extLabel) ?></span>
 				<?php endif; ?>
 			</td>
 		</tr>
@@ -352,7 +360,12 @@
 		<tr>
 			<td class="info-label">Payment Method</td>
 			<td class="info-colon">:</td>
-			<td class="info-value"><?= strtoupper(strtolower(htmlspecialchars($quote['payment_method']))) ?></td>
+			<td class="info-value">
+				<?= strtoupper(strtolower(htmlspecialchars($quote['payment_method']))) ?>
+				<?php if (($quote['payment_method'] ?? '') === 'installment' && !empty($installments)): ?>
+					(<?= count($installments) ?> kali)
+				<?php endif; ?>
+			</td>
 		</tr>
 		<!-- <tr>
 			<td class="info-label">Insurer</td>
@@ -389,10 +402,17 @@
 	$itemCount = count($items);
 	$totalSumInsured = 0;
 	$totalPremiumGross = 0;
+	$totalBasicPremium = 0;
 	foreach ($items as $it) {
-		$totalSumInsured += $it['sum_insured'];
-		$totalPremiumGross += $it['premium_amount'];
+		$totalSumInsured   += $it['sum_insured'];
+		$totalBasicPremium += $it['premium_amount'];
 	}
+
+	$totalExtPremium = 0;
+	foreach ($extensions as $e) {
+		$totalExtPremium += (float) $e['premium_amount'];
+	}
+	$totalPremiumGross = $totalBasicPremium + $totalExtPremium;
 	?>
 
 	<?php if ($itemCount > 1): ?>
@@ -409,7 +429,12 @@
 				<tr>
 					<td><strong>AS ATTACHED SCHEDULE</strong><br><span style="font-size: 9pt; color: #555;">(Rincian <?= $itemCount ?> lokasi/objek pertanggungan terlampir pada lembar belakang)</span></td>
 					<td class="text-end font-weight-bold"><?= number_format($totalSumInsured, 2, ',', '.') ?></td>
-					<td class="text-end font-weight-bold"><?= number_format($totalPremiumGross, 2, ',', '.') ?></td>
+					<td class="text-end font-weight-bold">
+						<?= number_format($totalPremiumGross, 2, ',', '.') ?>
+						<?php if ($totalExtPremium > 0): ?>
+							<br><span style="font-size: 8pt; font-weight: normal; color: #555;">incl. extended coverage</span>
+						<?php endif; ?>
+					</td>
 				</tr>
 			</tbody>
 		</table>
@@ -438,7 +463,7 @@
 								<span style="color: #666; font-size: 9px;"><?= htmlspecialchars($item['risk_location']) ?></span>
 							</td>
 							<td class="text-end"><?= number_format($item['sum_insured'], 2, ',', '.') ?></td>
-							<td class="text-center"><?= number_format($item['rate_percentage'], 6, '.', '') ?>%</td>
+							<td class="text-center"><?= format_rate_display($item['rate_percentage']) ?>%</td>
 							<td class="text-end"><?= number_format($item['premium_amount'], 2, ',', '.') ?></td>
 						</tr>
 					<?php endforeach; ?>
@@ -447,18 +472,98 @@
 		</table>
 	<?php endif; ?>
 
-	<div class="" style="font-size: 10pt;">
+	<?php if (!empty($extensions)): ?>
+		<div class="particular-title">Extended Coverage</div>
 
+		<table class="items-table">
+			<thead>
+				<tr>
+					<th style="width: 46%;">Extension</th>
+					<th style="width: 12%;" class="text-center">Rate</th>
+					<th style="width: 21%;" class="text-end">Basis Value (<?= $curr ?>)</th>
+					<th style="width: 21%;" class="text-end">Premium (<?= $curr ?>)</th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ($extensions as $e): ?>
+					<tr>
+						<td><?= htmlspecialchars($e['name']) ?><?php if (!empty($e['indemnity_label'])): ?><br><span style="font-size: 8pt; color: #555;">Indemnity: <?= htmlspecialchars($e['indemnity_label']) ?> (<?= (float) $e['indemnity_factor_1'] ?>% x <?= (float) $e['indemnity_factor_2'] ?>%)</span><?php endif; ?></td>
+						<td class="text-center"><?= format_rate_display($e['rate_percentage']) ?>%</td>
+						<td class="text-end"><?= number_format($e['base_value'], 2, ',', '.') ?></td>
+						<td class="text-end"><?= number_format($e['premium_amount'], 2, ',', '.') ?></td>
+					</tr>
+				<?php endforeach; ?>
+				<tr class="total-row">
+					<td colspan="3" class="text-end">TOTAL EXTENDED COVERAGE PREMIUM</td>
+					<td class="text-end"><?= number_format($totalExtPremium, 2, ',', '.') ?></td>
+				</tr>
+			</tbody>
+		</table>
+	<?php endif; ?>
+
+	<?php $eqTerms = $eq_terms ?? null; ?>
+	<?php if (!empty($eqTerms['applicable']) && (!empty($eqTerms['deductible']) || !empty($eqTerms['bi']))): ?>
+		<div style="margin-top: 14px; font-size: 12px; font-weight: bold; text-transform: uppercase;">Earthquake Terms (OJK)</div>
+		<table style="width: 100%; border-collapse: collapse; margin: 6px 0 12px 0;">
+			<?php
+			$eqRef = '';
+			if (!empty($eqTerms['tsi_usd_million'])) {
+				$eqRef = 'nilai pertanggungan ' . $eqTerms['band_label'] . ' (setara USD ' . number_format($eqTerms['tsi_usd_million'], 2, ',', '.') . ' juta'
+					. ($eqTerms['currency'] !== 'USD' ? ', kurs acuan ' . number_format($eqTerms['usd_rate'], 2, ',', '.') . ' per USD' : '') . ')';
+			}
+			?>
+			<?php if (!empty($eqTerms['deductible'])): ?>
+				<tr>
+					<td style="width: 25%; font-size: 10pt; padding: 3px 0; vertical-align: top;">Deductible</td>
+					<td style="width: 2%; font-size: 10pt; vertical-align: top;">:</td>
+					<td style="font-size: 10pt; padding: 3px 0;">
+						<strong><?= htmlspecialchars($eqTerms['deductible']['text']) ?></strong>
+						<br><span style="font-size: 8pt; color: #555;">Kategori <?= htmlspecialchars($eqTerms['deductible']['category']) ?> (<?= htmlspecialchars($eqTerms['deductible']['category_label']) ?>); <?= htmlspecialchars($eqRef) ?></span>
+					</td>
+				</tr>
+			<?php endif; ?>
+			<?php if (!empty($eqTerms['bi'])): ?>
+				<tr>
+					<td style="width: 25%; font-size: 10pt; padding: 3px 0; vertical-align: top;">Business Interruption</td>
+					<td style="width: 2%; font-size: 10pt; vertical-align: top;">:</td>
+					<td style="font-size: 10pt; padding: 3px 0;">
+						<strong><?= htmlspecialchars($eqTerms['bi']['text']) ?></strong>
+						<br><span style="font-size: 8pt; color: #555;">Okupasi <?= htmlspecialchars($eqTerms['bi']['class_label']) ?>; <?= htmlspecialchars($eqRef) ?></span>
+					</td>
+				</tr>
+			<?php endif; ?>
+		</table>
+	<?php endif; ?>
+
+	<div class="" style="font-size: 10pt;">
 		<?= $quote['clauses_extensions'] ?>
 	</div>
 
 	<div class="particular-title">Premium Calculation</div>
 	<table class="calc-table">
-		<tr>
-			<td class="calc-label">Premium</td>
-			<td class="calc-colon">:</td>
-			<td class="calc-value"><?= $curr ?> <?= number_format($quote['total_premium_gross'], 2, ',', '.') ?></td>
-		</tr>
+		<?php if (!empty($extensions)): ?>
+			<tr>
+				<td class="calc-label"><?= (!empty($flexas)) ? 'FLEXAS' : "Basic Premium" ?></td>
+				<td class="calc-colon">:</td>
+				<td class="calc-value"><?= $curr ?> <?= number_format($totalBasicPremium, 2, ',', '.') ?></td>
+			</tr>
+			<tr>
+				<td class="calc-label">Extended Coverage Premium</td>
+				<td class="calc-colon">:</td>
+				<td class="calc-value"><?= $curr ?> <?= number_format($totalExtPremium, 2, ',', '.') ?></td>
+			</tr>
+			<tr>
+				<td class="calc-label"><strong>Total Premium</strong></td>
+				<td class="calc-colon">:</td>
+				<td class="calc-value" style="border-top: 1px solid #999;"><strong><?= $curr ?> <?= number_format($quote['total_premium_gross'], 2, ',', '.') ?></strong></td>
+			</tr>
+		<?php else: ?>
+			<tr>
+				<td class="calc-label">Premium</td>
+				<td class="calc-colon">:</td>
+				<td class="calc-value"><?= $curr ?> <?= number_format($quote['total_premium_gross'], 2, ',', '.') ?></td>
+			</tr>
+		<?php endif; ?>
 		<?php if (!empty($quote['discount_nominal']) && $quote['discount_nominal'] > 0): ?>
 			<tr>
 				<td class="calc-label">Discount</td>
@@ -518,7 +623,7 @@
 							<span style="color: #666; font-size: 9px;"><?= htmlspecialchars($item['risk_location']) ?></span>
 						</td>
 						<td class="text-end"><?= number_format($item['sum_insured'], 2, ',', '.') ?></td>
-						<td class="text-center"><?= number_format($item['rate_percentage'], 6, '.', '') ?>%</td>
+						<td class="text-center"><?= format_rate_display($item['rate_percentage']) ?>%</td>
 						<td class="text-end"><?= number_format($item['premium_amount'], 2, ',', '.') ?></td>
 					</tr>
 				<?php endforeach; ?>
@@ -526,7 +631,46 @@
 					<td colspan="3" class="text-end">TOTAL ACCUMULATION</td>
 					<td class="text-end"><?= number_format($totalSumInsured, 2, ',', '.') ?></td>
 					<td></td>
-					<td class="text-end"><?= number_format($totalPremiumGross, 2, ',', '.') ?></td>
+					<td class="text-end"><?= number_format($totalBasicPremium, 2, ',', '.') ?></td>
+				</tr>
+				<?php if ($totalExtPremium > 0): ?>
+					<tr>
+						<td colspan="5" class="text-end">Extended Coverage Premium (see above)</td>
+						<td class="text-end"><?= number_format($totalExtPremium, 2, ',', '.') ?></td>
+					</tr>
+					<tr style="font-weight: bold; background-color: #f2f2f2;">
+						<td colspan="5" class="text-end">TOTAL PREMIUM</td>
+						<td class="text-end"><?= number_format($totalPremiumGross, 2, ',', '.') ?></td>
+					</tr>
+				<?php endif; ?>
+			</tbody>
+		</table>
+	<?php endif; ?>
+
+	<?php if (($quote['payment_method'] ?? '') === 'installment' && !empty($installments)): ?>
+		<div class="particular-title">Installment Schedule (<?= count($installments) ?> kali)</div>
+		<table class="items-table">
+			<thead>
+				<tr>
+					<th style="width: 12%;" class="text-center">Termin</th>
+					<th style="width: 14%;" class="text-center">Persentase</th>
+					<th class="text-center">Jatuh Tempo</th>
+					<th class="text-end">Nominal (<?= $curr ?>)</th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php $schedTotal = 0;
+				foreach ($installments as $inst): $schedTotal += (float) $inst['amount']; ?>
+					<tr>
+						<td class="text-center"><?= (int) $inst['term_number'] ?></td>
+						<td class="text-center"><?= rtrim(rtrim(number_format((float) $inst['percentage'], 2, ',', '.'), '0'), ',') ?>%</td>
+						<td class="text-center"><?= !empty($inst['due_date']) ? date('d M Y', strtotime($inst['due_date'])) : '-' ?></td>
+						<td class="text-end"><?= number_format((float) $inst['amount'], 2, ',', '.') ?></td>
+					</tr>
+				<?php endforeach; ?>
+				<tr class="total-row">
+					<td colspan="3" class="text-end">Total Tagihan</td>
+					<td class="text-end"><?= number_format($schedTotal, 2, ',', '.') ?></td>
 				</tr>
 			</tbody>
 		</table>

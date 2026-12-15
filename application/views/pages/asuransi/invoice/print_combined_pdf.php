@@ -269,6 +269,13 @@
 		$totalSumInsured += $it['sum_insured'];
 		$totalPremiumGross += $it['premium_amount'];
 	}
+
+	// Perluasan jaminan (dikirim controller; aman jika belum ada)
+	$extensions      = $extensions ?? [];
+	$totalExtPremium = 0;
+	foreach ($extensions as $e) {
+		$totalExtPremium += (float) $e['premium_amount'];
+	}
 	?>
 
 	<div class="company-line">
@@ -315,7 +322,7 @@
 		<tr>
 			<td class="info-label">Type of Cover</td>
 			<td class="info-colon">:</td>
-			<td class="info-value"><?= htmlspecialchars($primary_invoice['type_of_cover']) ?></td>
+			<td class="info-value"><?= htmlspecialchars($primary_invoice['type_of_cover']) ?><?php if (!empty($flexas)): ?> (<?= htmlspecialchars($flexas) ?>)<?php endif; ?></td>
 		</tr>
 		<tr>
 			<td class="info-label">Insurer</td>
@@ -397,6 +404,13 @@
 			<td class="info-colon">:</td>
 			<td class="info-value"><?= $curr ?> <?= number_format($grandTotalGross, 2, ',', '.') ?></td>
 		</tr>
+		<?php if (!empty($extensions)): ?>
+			<tr>
+				<td class="info-label">Extended Coverage</td>
+				<td class="info-colon">:</td>
+				<td class="info-value"><?= htmlspecialchars(implode(', ', array_column($extensions, 'name'))) ?> <span style="font-size: 8pt; color: #555;">(included in premium, see attachment)</span></td>
+			</tr>
+		<?php endif; ?>
 		<?php if ($discountTotal > 0): ?>
 			<tr>
 				<td class="info-label">Discount</td>
@@ -536,7 +550,7 @@
 							<span style="color: #555; font-size: 8.5pt;"><?= nl2br(htmlspecialchars($item['risk_location'])) ?></span>
 						</td>
 						<td class="text-end"><?= number_format($item['sum_insured'], 2, ',', '.') ?></td>
-						<td class="text-center"><?= number_format($item['rate_percentage'], 4, ',', '.') ?>%</td>
+						<td class="text-center"><?= format_rate_display($item['rate_percentage']) ?>%</td>
 						<td class="text-end"><?= number_format($item['premium_amount'], 2, ',', '.') ?></td>
 					</tr>
 				<?php endforeach; ?>
@@ -546,8 +560,56 @@
 					<td></td>
 					<td class="text-end"><?= number_format($totalPremiumGross, 2, ',', '.') ?></td>
 				</tr>
+				<?php if ($totalExtPremium > 0): ?>
+					<tr>
+						<td colspan="5" class="text-end">Extended Coverage Premium (see attachment)</td>
+						<td class="text-end"><?= number_format($totalExtPremium, 2, ',', '.') ?></td>
+					</tr>
+					<tr class="total-row">
+						<td colspan="5" class="text-end">TOTAL PREMIUM</td>
+						<td class="text-end"><?= number_format($totalPremiumGross + $totalExtPremium, 2, ',', '.') ?></td>
+					</tr>
+				<?php endif; ?>
 			</tbody>
 		</table>
+	<?php endif; ?>
+
+	<?php if (!empty($extensions)): ?>
+		<?php if ($itemCount <= 1): ?>
+			<div class="page-break"></div>
+			<div class="attachment-header">
+				<div class="attachment-title">ATTACHMENT: EXTENDED COVERAGE</div>
+				<div class="attachment-subtitle">Invoice No: <strong><?= htmlspecialchars($primary_invoice['invoice_no']) ?></strong> | Client: <strong><?= htmlspecialchars($primary_invoice['client_name']) ?></strong></div>
+			</div>
+		<?php else: ?>
+			<div style="margin-top: 18px; margin-bottom: 6px; font-size: 10pt; font-weight: bold; text-transform: uppercase;">Extended Coverage</div>
+		<?php endif; ?>
+
+		<table class="items-table">
+			<thead>
+				<tr>
+					<th style="width: 46%;">Extension</th>
+					<th style="width: 12%;" class="text-center">Rate</th>
+					<th style="width: 21%;" class="text-end">Basis Value (<?= $curr ?>)</th>
+					<th style="width: 21%;" class="text-end">Premium (<?= $curr ?>)</th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ($extensions as $e): ?>
+					<tr>
+						<td><?= htmlspecialchars($e['name']) ?><?php if (!empty($e['indemnity_label'])): ?><br><span style="font-size: 8pt; color: #555;">Indemnity: <?= htmlspecialchars($e['indemnity_label']) ?> (<?= (float) $e['indemnity_factor_1'] ?>% x <?= (float) $e['indemnity_factor_2'] ?>%)</span><?php endif; ?></td>
+						<td class="text-center"><?= format_rate_display($e['rate_percentage']) ?>%</td>
+						<td class="text-end"><?= number_format($e['base_value'], 2, ',', '.') ?></td>
+						<td class="text-end"><?= number_format($e['premium_amount'], 2, ',', '.') ?></td>
+					</tr>
+				<?php endforeach; ?>
+				<tr class="total-row">
+					<td colspan="3" class="text-end">TOTAL EXTENDED COVERAGE PREMIUM</td>
+					<td class="text-end"><?= number_format($totalExtPremium, 2, ',', '.') ?></td>
+				</tr>
+			</tbody>
+		</table>
+		<div style="font-size: 8pt; color: #555; margin-top: 4px;">Amounts shown are for 100% of the policy.</div>
 	<?php endif; ?>
 
 </body>

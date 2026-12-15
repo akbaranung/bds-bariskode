@@ -51,6 +51,7 @@
 									<th width="40">No</th>
 									<th>Kode Produk</th>
 									<th>Nama Jenis Asuransi</th>
+									<th>Skema Tarif OJK</th>
 									<th>Preview Klausul Standar (Default)</th>
 									<th>Status</th>
 									<th width="100" class="text-center">Aksi</th>
@@ -59,7 +60,7 @@
 							<tbody>
 								<?php if (empty($covers)): ?>
 									<tr>
-										<td colspan="6" class="text-center text-muted py-4">Data jenis asuransi belum tersedia.</td>
+										<td colspan="7" class="text-center text-muted py-4">Data jenis asuransi belum tersedia.</td>
 									</tr>
 								<?php else: ?>
 									<?php $no = $offset + 1; ?>
@@ -68,6 +69,18 @@
 											<td><span class="text-muted"><?= $no++ ?></span></td>
 											<td><span class="badge bg-purple text-white fw-bold"><?= htmlspecialchars($cov['code']) ?></span></td>
 											<td><strong><?= htmlspecialchars($cov['name']) ?></strong></td>
+											<td>
+												<?php
+												$schemeLabels = [
+													'fire'       => ['Fire / Property (okupasi)', 'bg-pink text-white'],
+													'earthquake' => ['Gempa Bumi', 'bg-orange text-white'],
+													'motor'      => ['Kendaraan Bermotor', 'bg-blue text-white'],
+													'none'       => ['Tanpa tarif OJK', 'bg-secondary-lt'],
+												];
+												$sc = $schemeLabels[$cov['tariff_scheme'] ?? 'none'] ?? $schemeLabels['none'];
+												?>
+												<span class="badge <?= $sc[1] ?>"><?= $sc[0] ?></span>
+											</td>
 											<td>
 												<div class="small text-muted" style="max-width: 350px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
 													<?= strip_tags($cov['clause'] ?? '— Belum ada template klausul —') ?>
@@ -119,6 +132,19 @@
 																	<label class="form-label">Template Klausul Standar (Clause)</label>
 																	<textarea name="clause" class="form-control ckeditor" rows="4"><?= htmlspecialchars($cov['clause'] ?? '') ?></textarea>
 																</div>
+																<div class="col-12 mb-3">
+																	<label class="form-label font-weight-bold" for="tariff-scheme-<?= $cov['id'] ?>">Skema Tarif OJK</label>
+																	<select name="tariff_scheme" id="tariff-scheme-<?= $cov['id'] ?>" class="form-control">
+																		<option value="none" <?= (($cov['tariff_scheme'] ?? 'none') === 'none') ? 'selected' : '' ?>>Tanpa tarif OJK (jiwa, marine cargo, dll.)</option>
+																		<option value="fire" <?= (($cov['tariff_scheme'] ?? 'none') === 'fire') ? 'selected' : '' ?>>Fire / Property / PAR (batas tarif per okupasi)</option>
+																		<option value="earthquake" <?= (($cov['tariff_scheme'] ?? 'none') === 'earthquake') ? 'selected' : '' ?>>Gempa Bumi (tarif per zona &amp; konstruksi)</option>
+																		<option value="motor" <?= (($cov['tariff_scheme'] ?? 'none') === 'motor') ? 'selected' : '' ?>>Kendaraan Bermotor (tarif gempa bumi per wilayah)</option>
+																	</select>
+																	<div class="text-muted small mt-1">
+																		Fire dan Gempa Bumi otomatis mewajibkan kode okupasi &amp; kelas konstruksi di Placing.
+																		Perluasan bertanda "Tarif OJK Gempa Bumi" mengikuti tarif harta benda (zona) atau kendaraan (wilayah) sesuai pilihan ini.
+																	</div>
+																</div>
 															</div>
 														</div>
 														<div class="modal-footer">
@@ -167,6 +193,19 @@
 						<div class="col-12 mb-3">
 							<label class="form-label">Template Klausul Standar (Clause)</label>
 							<textarea name="clause" class="form-control ckeditor" rows="4" placeholder="Masukkan draf klausul standar untuk produk ini..."></textarea>
+						</div>
+						<div class="col-12 mb-3">
+							<label class="form-label font-weight-bold" for="tariff-scheme-new">Skema Tarif OJK</label>
+							<select name="tariff_scheme" id="tariff-scheme-new" class="form-control">
+								<option value="none">Tanpa tarif OJK (jiwa, marine cargo, dll.)</option>
+								<option value="fire">Fire / Property / PAR (batas tarif per okupasi)</option>
+								<option value="earthquake">Gempa Bumi (tarif per zona &amp; konstruksi)</option>
+								<option value="motor">Kendaraan Bermotor (tarif gempa bumi per wilayah)</option>
+							</select>
+							<div class="text-muted small mt-1">
+								Fire dan Gempa Bumi otomatis mewajibkan kode okupasi &amp; kelas konstruksi di Placing.
+								Perluasan bertanda "Tarif OJK Gempa Bumi" mengikuti tarif harta benda (zona) atau kendaraan (wilayah) sesuai pilihan ini.
+							</div>
 						</div>
 					</div>
 				</div>

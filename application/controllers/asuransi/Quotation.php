@@ -10,6 +10,8 @@ class Quotation extends BaseController
 
 		$this->load->model('Quotation_model', 'quote_m');
 		$this->load->model('Client_model', 'client_m');
+		$this->load->model('Placing_model', 'placing_m');
+		$this->load->model('Ojk_tariff_model', 'ojk_m');
 		$this->load->library('form_validation');
 		$this->load->helper('app_bds');
 	}
@@ -177,17 +179,21 @@ class Quotation extends BaseController
     |--------------------------------------------------------------------------
     */
 
-		$policyCost = (float) str_replace(
-			['.', ','],
-			'',
-			$this->input->post('policy_cost', true)
-		);
+		// $policyCost = (float) str_replace(
+		// 	['.', ','],
+		// 	'',
+		// 	$this->input->post('policy_cost', true)
+		// );
 
-		$stampDuty = (float) str_replace(
-			['.', ','],
-			'',
-			$this->input->post('stamp_duty', true)
-		);
+		$policyCost = parse_money($this->input->post('policy_cost', true));
+
+		// $stampDuty = (float) str_replace(
+		// 	['.', ','],
+		// 	'',
+		// 	$this->input->post('stamp_duty', true)
+		// );
+
+		$stampDuty = parse_money($this->input->post('stamp_duty', true));
 
 		/*
     |--------------------------------------------------------------------------
@@ -197,8 +203,11 @@ class Quotation extends BaseController
 
 		$totalSumInsured   = 0.00;
 		$totalPremiumGross = 0.00;
+		$sumItemRates = 0.0; // jumlah approved rate semua item (dipakai rate BI)
 
 		$preparedItems = [];
+		$itemRatesForOjk = [];
+		$extRatesForOjk  = [];
 
 		$complianceItems =
 			$this->placing_m->getItemsForCompliance(
@@ -211,19 +220,7 @@ class Quotation extends BaseController
 			'id'
 		);
 
-		$typeOfCoverUpper =
-			strtoupper(
-				$placing['type_of_cover'] ?? ''
-			);
-
-		$isFireProduct =
-			(
-				strpos($typeOfCoverUpper, 'FIRE') !== false
-				||
-				strpos($typeOfCoverUpper, 'PROPERTY') !== false
-				||
-				strpos($typeOfCoverUpper, 'PAR') !== false
-			);
+		$isFireProduct = (($placing['tariff_scheme'] ?? 'none') === 'fire');
 
 		if (!empty($itemsInput)) {
 
@@ -237,6 +234,8 @@ class Quotation extends BaseController
 
 				$ratePercentage =
 					(float) $formItem['rate_percentage'];
+
+				$itemRatesForOjk[(int) $itemId] = $ratePercentage;
 
 				/*
             |--------------------------------------------------------------------------
@@ -258,15 +257,15 @@ class Quotation extends BaseController
 						$ratePercentage > 0
 						&&
 						(
-							$ratePercentage < $minLimit
+							$ratePercentage < ($minLimit - 0.0000001)
 							||
-							$ratePercentage > $maxLimit
+							$ratePercentage > ($maxLimit + 0.0000001)
 						)
 					) {
 
 						$this->session->set_flashdata(
 							'error',
-							"Gagal Simpan! Suku premi item [{$comp['occupancy_code']}] senilai {$ratePercentage}% melanggar aturan OJK ({$minLimit}% - {$maxLimit}%)."
+							"Gagal Simpan! Suku premi item [{$comp['occupancy_code']}] senilai " . format_rate_display($ratePercentage) . "% melanggar aturan OJK (" . format_rate_display($minLimit) . "% - " . format_rate_display($maxLimit) . "%)."
 						);
 
 						redirect($_SERVER['HTTP_REFERER']);
@@ -292,6 +291,8 @@ class Quotation extends BaseController
 
 				$totalPremiumGross += $premiumAmount;
 
+				$sumItemRates += $ratePercentage;
+
 				$preparedItems[] = [
 
 					'occupancy_code' =>
@@ -312,6 +313,113 @@ class Quotation extends BaseController
 					'premium_amount' =>
 					$premiumAmount,
 				];
+			}
+		}
+
+		// Input perluasan (satu baris = jenis perluasan dari master + nilai custom + rate)
+		$extensionsInput       = $this->input->post('extensions', true);
+		$preparedExtensions    = [];
+		$totalExtensionPremium = 0.00;
+
+		if (!empty($extensionsInput) && is_array($extensionsInput)) {
+			// Nama, flag akumulasi & pengali indemnity diambil dari MASTER di server, bukan dari browser
+			$masters = [];
+			$mids    = array_values(array_unique(array_filter(array_map('intval', array_column($extensionsInput, 'master_extension_id')))));
+			if (!empty($mids)) {
+				foreach ($this->db->where_in('id', $mids)->get('master_extensions')->result_array() as $m) {
+					$masters[(int) $m['id']] = $m;
+				}
+			}
+			$indemnities = [];
+			$iids        = array_values(array_unique(array_filter(array_map('intval', array_column($extensionsInput, 'indemnity_id')))));
+			if (!empty($iids)) {
+				foreach ($this->db->where_in('id', $iids)->get('master_indemnities')->result_array() as $ind) {
+					$indemnities[(int) $ind['id']] = $ind;
+				}
+			}
+
+			// Pass 1: baca & validasi. Rate BI = jumlah rate SEMUA item + rate perluasan NON-akumulasi
+			$parsedExt       = [];
+
+			$accumulatedRate = $sumItemRates;
+
+			foreach ($extensionsInput as $ext) {
+				$master = $masters[(int) ($ext['master_extension_id'] ?? 0)] ?? null;
+				if (!$master) {
+					continue; // baris tanpa jenis perluasan yang valid diabaikan
+				}
+
+				$rate   = (float) ($ext['rate_percentage'] ?? 0);
+				$custom = (isset($ext['custom_value']) && $ext['custom_value'] !== '') ? (float) $ext['custom_value'] : 0.0;
+
+				if ($rate < 0 || $custom < 0) {
+					$this->session->set_flashdata('error', "Gagal simpan! Rate/nilai custom perluasan [{$master['name']}] tidak boleh negatif.");
+					redirect($_SERVER['HTTP_REFERER']);
+					exit;
+				}
+
+				$isAcc     = (bool) $master['is_accumulated'];
+				$indemnity = null;
+				if ($isAcc) {
+					$indemnity = $indemnities[(int) ($ext['indemnity_id'] ?? 0)] ?? null;
+					if (!$indemnity) {
+						$this->session->set_flashdata('error', "Gagal simpan! Perluasan [{$master['name']}] wajib memiliki pilihan Indemnity.");
+						redirect($_SERVER['HTTP_REFERER']);
+						exit;
+					}
+				} else {
+					$accumulatedRate += $rate;
+				}
+
+				$parsedExt[] = ['master' => $master, 'rate' => $rate, 'custom' => $custom, 'is_acc' => $isAcc, 'indemnity' => $indemnity];
+				$extRatesForOjk[] = ['name' => $master['name'], 'rate' => $rate, 'tariff_type' => $master['tariff_type'] ?? null];
+			}
+			$accumulatedRate = round($accumulatedRate, 9);
+
+			// Pass 2: perluasan akumulasi (BI) memakai rate akumulasi; premi dikalikan pengali indemnity
+			foreach ($parsedExt as $pe) {
+				$rate   = $pe['is_acc'] ? $accumulatedRate : $pe['rate'];
+				$factor = $pe['indemnity']
+					? (((float) $pe['indemnity']['factor_1'] / 100) * ((float) $pe['indemnity']['factor_2'] / 100))
+					: 1.0;
+
+				// custom diisi -> pakai custom, kosong -> total TSI
+				$base    = $pe['custom'] > 0 ? $pe['custom'] : $totalSumInsured;
+				$premium = round(($base * $rate / 100) * $factor, 2);
+				$totalExtensionPremium += $premium;
+
+				$preparedExtensions[] = [
+					'master_extension_id' => (int) $pe['master']['id'],
+					'name'                => $pe['master']['name'],
+					'custom_value'        => $pe['custom'] > 0 ? $pe['custom'] : null,
+					'rate_percentage'     => $rate,
+					'base_value'          => $base,
+					'premium_amount'      => $premium,
+					'indemnity_id'        => $pe['indemnity'] ? (int) $pe['indemnity']['id'] : null,
+					'indemnity_label'     => $pe['indemnity']['name'] ?? null,
+					'indemnity_factor_1'  => $pe['indemnity'] ? (float) $pe['indemnity']['factor_1'] : null,
+					'indemnity_factor_2'  => $pe['indemnity'] ? (float) $pe['indemnity']['factor_2'] : null,
+				];
+			}
+		}
+
+		// Premi perluasan menyatu ke gross: diskon, brokerage, sindikasi, cicilan ikut benar
+		$totalPremiumGross += $totalExtensionPremium;
+
+
+		// Validasi tarif OJK gempa bumi (jenis asuransi Gempa Bumi & perluasan bertarif gempa bumi)
+		if (empty($placing['ojk_override_reason'])) {
+
+			$extForOjk = [];
+			foreach ($extRatesForOjk as $er) {
+				$extForOjk[] = ['tariff_type' => $er['tariff_type']];
+			}
+			$expectedOjk   = $this->ojk_m->expectedForPlacing($placing, $complianceItems, $extForOjk);
+			$ojkViolations = $this->ojk_m->validateRates($expectedOjk, $itemRatesForOjk, $extRatesForOjk);
+			if (!empty($ojkViolations)) {
+				$this->session->set_flashdata('error', 'DITOLAK SISTEM HUKUM OJK! ' . implode(' ', $ojkViolations));
+				redirect($_SERVER['HTTP_REFERER']);
+				exit;
 			}
 		}
 
@@ -961,6 +1069,14 @@ class Quotation extends BaseController
 			);
 		}
 
+		if (!empty($preparedExtensions)) {
+			$extRows = [];
+			foreach ($preparedExtensions as $i => $ext) {
+				$extRows[] = $ext + ['quotation_id' => $quotationId, 'sort_order' => $i];
+			}
+			$this->db->insert_batch('quotation_extensions', $extRows);
+		}
+
 		/*
     |--------------------------------------------------------------------------
     | INSERT INSTALLMENTS
@@ -1096,7 +1212,15 @@ class Quotation extends BaseController
 			$quotation['creator_username'] = $creator ? $creator['username'] : 'System Administrator';
 		}
 
+
+		$data['extensions'] = $this->quote_m->getExtensions($id);
+		$placingForTerms  = $this->placing_m->getById((int) $quotation['placing_slip_id']);
+		$data['eq_terms'] = $placingForTerms
+			? $this->ojk_m->earthquakeTerms($placingForTerms, $placingForTerms['items'] ?? [], $data['extensions'] ?? [])
+			: null;
+
 		$data['quote'] = $quotation;
+		$data['flexas'] = $this->ojk_m->fireCoverLabelByPlacingId((int) $quotation['placing_slip_id']);
 		$data['title'] = 'Detail Penawaran: ' . $quotation['quotation_no'];
 
 		$this->loadView('pages/asuransi/quotation/view', $data);
@@ -1129,11 +1253,16 @@ class Quotation extends BaseController
 		}
 
 		$complianceItems = $this->placing_m->getItemsForCompliance($placingId);
+
+
+
 		$savedRates      = $this->session->userdata('approved_rates_' . $placingId);
 
 		$mappedItems = [];
 		foreach ($complianceItems as $item) {
-			$ratePercentage = isset($savedRates[$item['id']]) ? (float) $savedRates[$item['id']] : 0.0000;
+			$ratePercentage = isset($savedRates[$item['id']])
+				? (float) $savedRates[$item['id']]
+				: (float) ($item['rate_percentage'] ?? 0);
 
 			$cls = $item['construction_class'];
 
@@ -1161,6 +1290,8 @@ class Quotation extends BaseController
 		}
 
 
+		$data['extensions'] = $this->placing_m->getExtensions($placingId);
+		$data['ojk'] = $this->ojk_m->expectedForPlacing($placing, $complianceItems, $data['extensions'] ?? []);
 
 		$data['placing'] = $placing;
 		$data['items']   = $mappedItems;
@@ -1196,11 +1327,22 @@ class Quotation extends BaseController
 			'quote'              => $quotation,
 			'items'              => $items,
 			'sindikasi_insurers' => $sindikasiInsurers,
-			'logo_base64'        => $logoBase64
+			'logo_base64'        => $logoBase64,
+			'extensions'		 => $this->quote_m->getExtensions($id)
 		];
+
+
+		$placingForTerms  = $this->placing_m->getById((int) $quotation['placing_slip_id']);
+
+		$data['eq_terms'] = $placingForTerms
+			? $this->ojk_m->earthquakeTerms($placingForTerms, $placingForTerms['items'] ?? [], $data['extensions'] ?? [])
+			: null;
 
 		require_once APPPATH . 'libraries/Pdfgenerator.php';
 		$pdf = new Pdfgenerator();
+
+		$data['installments'] = $this->db->order_by('term_number', 'ASC')->get_where('quotation_installments', ['quotation_id' => $id])->result_array();
+		$data['flexas']       = $this->ojk_m->fireCoverLabelByPlacingId((int) $quotation['placing_slip_id']);
 
 		// $this->load->view('pages/asuransi/quotation/print_pdf', $data);
 		$html = $this->load->view('pages/asuransi/quotation/print_pdf', $data, true);
@@ -1249,7 +1391,7 @@ class Quotation extends BaseController
 						'item.occupancy_code' => $it['occupancy_code'],
 						'item.interest'       => $it['interest_insured'],
 						'item.sum_insured'    => $curr . ' ' . number_format($it['sum_insured'], 2, ',', '.'),
-						'item.rate'           => number_format($it['rate_percentage'], 4, ',', '.') . '%',
+						'item.rate'           => format_rate_display($it['rate_percentage']) . '%',
 						'item.premium'        => $curr . ' ' . number_format($it['premium_amount'], 2, ',', '.')
 					];
 				}
@@ -1321,7 +1463,7 @@ class Quotation extends BaseController
 			}
 		}
 
-		$exchangeRate = ($curr === 'USD') ? (float) str_replace(['.', ','], '', $this->input->post('exchange_rate', true)) : 1;
+		$exchangeRate = ($curr === 'USD') ? parse_money($this->input->post('exchange_rate', true), 'IDR') : 1;
 
 		/*
 		|--------------------------------------------------------------------------
@@ -1330,7 +1472,8 @@ class Quotation extends BaseController
 		*/
 		$totalGrossPremi     = (float) $quotation['total_premium_gross'];
 		$clientDiscountTotal = (float) $quotation['discount_nominal'];
-		$extraPremium        = (float) str_replace(['.', ','], '', $this->input->post('extra_premium', true));
+		// $extraPremium        = (float) str_replace(['.', ','], '', $this->input->post('extra_premium', true));
+		$extraPremium = parse_money($this->input->post('extra_premium', true));
 
 		$insurersInput       = $this->input->post('insurers');
 		$totalAdditionalFee  = 0;
@@ -1348,15 +1491,18 @@ class Quotation extends BaseController
 
 				// Hitung Pembukuan Internal
 				$addFeeType = $insData['additional_fee_type'] ?? 'nominal';
-				$addFeeRaw  = (float)str_replace(['.', ','], '', $insData['additional_fee'] ?? 0);
+				// $addFeeRaw  = (float)str_replace(['.', ','], '', $insData['additional_fee'] ?? 0);
+				$addFeeRaw = parse_money($insData['additional_fee']) ?? 0;
 				$addFeeAmt  = ($addFeeType === 'percent') ? round(($shareAmt * $addFeeRaw) / 100, 2) : $addFeeRaw;
 
 				$feeBaseType = $insData['fee_base_type'] ?? 'nominal';
-				$feeBaseRaw  = (float)str_replace(['.', ','], '', $insData['fee_base'] ?? 0);
+				// $feeBaseRaw  = (float)str_replace(['.', ','], '', $insData['fee_base'] ?? 0);
+				$feeBaseRaw = parse_money($insData['fee_base']) ?? 0;
 				$feeBaseAmt  = ($feeBaseType === 'percent') ? round(($shareAmt * $feeBaseRaw) / 100, 2) : $feeBaseRaw;
 
 				$refFeeType = $insData['referral_fee_type'] ?? 'nominal';
-				$refFeeRaw  = (float)str_replace(['.', ','], '', $insData['referral_fee'] ?? 0);
+				// $refFeeRaw  = (float)str_replace(['.', ','], '', $insData['referral_fee'] ?? 0);
+				$refFeeRaw = parse_money($insData['referral_fee']) ?? 0;
 				$refFeeAmt  = ($refFeeType === 'percent') ? round(($shareAmt * $refFeeRaw) / 100, 2) : $refFeeRaw;
 
 				// Akumulasi Global untuk Invoice
@@ -1424,7 +1570,7 @@ class Quotation extends BaseController
 		*/
 		$policyAttachmentFile = null;
 		if (!empty($_FILES['policy_attachment']['name'])) {
-			$config['upload_path']   = './uploads/policies/';
+			$config['upload_path']   = './uploads/policies';
 			$config['allowed_types'] = 'pdf|jpg|jpeg|png';
 			$config['max_size']      = 5120;
 			$config['file_name']     = 'POLIS-' . str_replace('/', '_', $quotation['quotation_no']) . '-' . time();
@@ -1474,11 +1620,16 @@ class Quotation extends BaseController
 		| 6. GENERATE INVOICE & ACCOUNTING JOURNAL SNAPSHOT
 		|--------------------------------------------------------------------------
 		*/
-		$installments = $this->db->get_where('quotation_installments', ['quotation_id' => $id])->result_array();
+
+		$installments = $this->db->order_by('term_number', 'ASC')->get_where('quotation_installments', ['quotation_id' => $id])->result_array();
 
 		if (!empty($installments)) {
 			$preparedDraftInvoices = [];
 			$brokeragePct = $effectiveBrokeragePct; // Pakai rate brokerage baru dari total komisi per asuransi
+
+			$allocGross     = 0.0;
+			$allocDisc      = 0.0;
+			$lastTermNumber = (int) max(array_column($installments, 'term_number'));
 
 			foreach ($installments as $inst) {
 				$termNumber = (int) $inst['term_number'];
@@ -1489,9 +1640,13 @@ class Quotation extends BaseController
 				$rowAddFee = ($termNumber === 1) ? $totalAdditionalFee : 0.00;
 
 				$rowInstallmentAmount = (float) $inst['amount'];
-				$rowNetPremium        = round($rowInstallmentAmount - $rowPolicy - $rowStamp, 2);
-				$rowDiscount          = ($termNumber === 1) ? $clientDiscountTotal : 0.00;
-				$rowGrossPremium      = round($rowNetPremium + $rowDiscount, 2);
+				$isLastTerm           = ($termNumber === $lastTermNumber);
+				$termPct              = (float) $inst['percentage'];
+				$rowGrossPremium      = $isLastTerm ? round($totalGrossPremi - $allocGross, 2) : round(($totalGrossPremi * $termPct) / 100, 2);
+				$rowDiscount          = $isLastTerm ? round($clientDiscountTotal - $allocDisc, 2) : round(($clientDiscountTotal * $termPct) / 100, 2);
+				$allocGross          += $rowGrossPremium;
+				$allocDisc           += $rowDiscount;
+
 
 				$rowAmount            = round($rowInstallmentAmount + $rowExtra + $rowAddFee, 2);
 				$rowBrokerageGross    = round($rowGrossPremium * $brokeragePct / 100, 2);
@@ -1645,6 +1800,9 @@ class Quotation extends BaseController
 				'marketing_id'           => $oldPlacing['marketing_id'] ?? null,
 				'placing_no'             => $newPlacingNo,
 				'type_of_cover'          => $oldPlacing['type_of_cover'],
+				'requires_occupancy'     => $oldPlacing['requires_occupancy'] ?? 0,
+				'tariff_scheme'          => $oldPlacing['tariff_scheme'] ?? 'none',
+				'motor_cover_type'       => $oldPlacing['motor_cover_type'] ?? null,
 				'extended_type_of_cover' => $oldPlacing['extended_type_of_cover'] ?? null,
 				'insured_name_qq'        => $oldPlacing['insured_name_qq'] ?? null,
 				'insured_address_qq'     => $oldPlacing['insured_address_qq'] ?? null,
@@ -1654,7 +1812,8 @@ class Quotation extends BaseController
 				'currency'               => $oldPlacing['currency'] ?? 'IDR',
 				'insurer_name'           => $oldPlacing['insurer_name'],
 				'status'                 => 'approved',
-				'created_by'             => $this->authUser['id']
+				'created_by'             => $this->authUser['id'],
+				'usd_rate'               => $oldPlacing['usd_rate'] ?? null,
 			];
 
 			$this->db->insert('placing_slips', $newPlacingData);
@@ -1670,6 +1829,18 @@ class Quotation extends BaseController
 					$newItems[] = $it;
 				}
 				$this->db->insert_batch('placing_items', $newItems);
+			}
+
+			// Duplikasi Perluasan Jaminan (rate, basis, premi & indemnity ikut disalin)
+			$oldExts = $this->db->get_where('placing_extensions', ['placing_slip_id' => $placingSlipId])->result_array();
+			if (!empty($oldExts)) {
+				$newExts = [];
+				foreach ($oldExts as $ex) {
+					unset($ex['id']);
+					$ex['placing_slip_id'] = $newPlacingId;
+					$newExts[] = $ex;
+				}
+				$this->db->insert_batch('placing_extensions', $newExts);
 			}
 
 			$flashMsg = "Sukses! Placing lama diarsip dan **Placing Baru ({$newPlacingNo})** berhasil diduplikasi dengan status APPROVED!";

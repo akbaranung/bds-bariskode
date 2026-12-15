@@ -848,8 +848,8 @@
 
 			<form
 				action="<?= base_url(
-								'asuransi/invoice/pay_insurer'
-							) ?>"
+							'asuransi/invoice/pay_insurer'
+						) ?>"
 				method="POST">
 
 				<input
@@ -871,22 +871,22 @@
 					type="hidden"
 					name="disbursement_date"
 					value="<?= htmlspecialchars(
-									$disbursement_date
-								) ?>">
+								$disbursement_date
+							) ?>">
 
 				<input
 					type="hidden"
 					name="payment_ref"
 					value="<?= htmlspecialchars(
-									$payment_ref
-								) ?>">
+								$payment_ref
+							) ?>">
 
 				<input
 					type="hidden"
 					name="notes"
 					value="<?= htmlspecialchars(
-									$notes
-								) ?>">
+								$notes
+							) ?>">
 
 				<?php if ($is_co_insurance): ?>
 
@@ -896,8 +896,8 @@
 							type="hidden"
 							name="co_bank_info[<?= (int) $row['quotation_insurer_id'] ?>]"
 							value="<?= htmlspecialchars(
-											$row['bank_info']
-										) ?>">
+										$row['bank_info']
+									) ?>">
 
 						<input
 							type="hidden"
@@ -905,6 +905,13 @@
 							value="<?= (int) $row['source_bank_id'] ?>">
 
 					<?php endforeach; ?>
+
+				<?php else: ?>
+					<?php $row = $settlement_rows[0]; ?>
+					<input type="hidden" name="insurer_bank_info"
+						value="<?= htmlspecialchars($row['bank_info']) ?>">
+					<input type="hidden" name="insurer_source_bank_id"
+						value="<?= (int) $row['source_bank_id'] ?>">
 
 				<?php endif; ?>
 

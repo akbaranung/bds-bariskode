@@ -158,7 +158,11 @@
 							<tr>
 								<td class="text-muted px-0">Type of Cover</td>
 								<td class="px-0">:</td>
-								<td class="font-weight-bold px-0 text-primary text-uppercase"><?= htmlspecialchars($placing['type_of_cover']) ?></td>
+								<td class="font-weight-bold px-0 text-primary text-uppercase"><?= htmlspecialchars($placing['type_of_cover']) ?>
+									<?php if ($flexasLabel = $this->ojk_m->fireCoverLabel($placing['tariff_scheme'] ?? null)): ?>
+										<span class="badge bg-orange-lt text-orange ms-1"><?= htmlspecialchars($flexasLabel) ?></span>
+									<?php endif; ?>
+								</td>
 							</tr>
 							<tr>
 								<td class="text-muted px-0">Currency</td>
@@ -208,7 +212,11 @@
 								<tr>
 									<td class="text-center text-muted"><?= $no++ ?></td>
 									<td class="text-center">
-										<span class="badge bg-secondary text-white font-weight-bold"><?= htmlspecialchars($item['occupancy_code']) ?></span>
+										<?php if (!empty($item['occupancy_code'])): ?>
+											<span class="badge bg-secondary text-white font-weight-bold"><?= htmlspecialchars($item['occupancy_code']) ?></span>
+										<?php else: ?>
+											<span class="text-muted">-</span>
+										<?php endif; ?>
 										<?php if (!empty($item['construction_class'])): ?>
 											<div class="small text-blue mt-1">Kelas <?= htmlspecialchars($item['construction_class']) ?></div>
 										<?php endif; ?>
@@ -218,6 +226,15 @@
 									</td>
 									<td style="white-space: normal;" class="small text-muted">
 										<?= nl2br(htmlspecialchars($item['risk_location'])) ?>
+										<?php if (!empty($item['region_regency'])): ?>
+											<div class="mt-1 text-info">
+												<?= htmlspecialchars($item['region_regency'] . ', ' . $item['region_province']) ?>
+												&middot; Zona gempa bumi <?= (int) $item['region_eq_zone'] ?>
+												<?php if (!empty($item['eq_structure'])): ?>
+													&middot; <?= $item['eq_structure'] === 'steel_wood_rc' ? 'Steel/Wood/RC' : 'Others' ?><?= !empty($item['eq_floors']) ? ', ' . (int) $item['eq_floors'] . ' lantai' : '' ?>
+												<?php endif; ?>
+											</div>
+										<?php endif; ?>
 									</td>
 									<td class="text-right font-weight-bold">
 										<?= $curr ?> <?= number_format($item['sum_insured'], 2, ',', '.') ?>
@@ -235,6 +252,82 @@
 						</tbody>
 					</table>
 				</div>
+
+				<?php if (!empty($placing['extensions'])): ?>
+					<div class="mt-4">
+						<div class="text-muted subheader mb-2 text-uppercase">Perluasan Jaminan (Extended Coverage)</div>
+						<div class="table-responsive">
+							<table class="table table-sm table-hover">
+								<thead class="thead-light text-uppercase small">
+									<tr class="bg-light">
+										<th>Nama Perluasan</th>
+										<th class="text-right" width="250">Basis Nilai</th>
+										<th class="text-center" width="130">Rate</th>
+										<th class="text-right" width="220">Premi</th>
+									</tr>
+								</thead>
+								<tbody>
+									<?php foreach ($placing['extensions'] as $e): ?>
+										<tr>
+											<td class="font-weight-bold">
+												<?= htmlspecialchars($e['name']) ?>
+												<?php if ($e['is_bi']): ?><small class="text-muted d-block font-weight-normal">rate = jumlah rate item + perluasan lain</small><?php if (!empty($e['indemnity_label'])): ?><small class="text-muted d-block font-weight-normal">Indemnity: <?= htmlspecialchars($e['indemnity_label']) ?> (<?= (float) $e['indemnity_factor_1'] ?>% x <?= (float) $e['indemnity_factor_2'] ?>%)</small><?php endif; ?><?php endif; ?>
+											</td>
+											<td class="text-right">
+												<?= $curr ?> <?= number_format($e['base_value'], 2, ',', '.') ?>
+												<?php if (!empty($e['custom_value'])): ?><span class="badge bg-blue-lt text-blue">custom</span><?php endif; ?>
+											</td>
+											<td class="text-center">
+												<?= $e['has_rate'] ? format_rate_display($e['rate_percentage']) . '%' : '<span class="text-muted">belum di-approve</span>' ?>
+											</td>
+											<td class="text-right">
+												<?= $e['has_rate'] ? $curr . ' ' . number_format($e['premium_amount'], 2, ',', '.') : '<span class="text-muted">—</span>' ?>
+											</td>
+										</tr>
+									<?php endforeach; ?>
+								</tbody>
+							</table>
+						</div>
+					</div>
+				<?php endif; ?>
+
+				<?php if (!empty($eq_terms['applicable'])): ?>
+					<div class="mt-4">
+						<div class="text-muted subheader mb-2 text-uppercase">Ketentuan Gempa Bumi (OJK)</div>
+						<table class="table table-sm table-borderless small mb-1">
+							<?php if (!empty($eq_terms['deductible'])): ?>
+								<tr>
+									<td width="220" class="text-muted px-0">Deductible</td>
+									<td class="px-0">
+										<strong><?= htmlspecialchars($eq_terms['deductible']['text']) ?></strong>
+										<div class="text-muted">Kategori <?= htmlspecialchars($eq_terms['deductible']['category']) ?> (<?= htmlspecialchars($eq_terms['deductible']['category_label']) ?>)</div>
+									</td>
+								</tr>
+							<?php endif; ?>
+							<?php if (!empty($eq_terms['bi'])): ?>
+								<tr>
+									<td class="text-muted px-0">Minimum Hari Business Interruption</td>
+									<td class="px-0">
+										<strong><?= htmlspecialchars($eq_terms['bi']['text']) ?></strong>
+										<div class="text-muted">Okupasi <?= htmlspecialchars($eq_terms['bi']['class_label']) ?></div>
+									</td>
+								</tr>
+							<?php endif; ?>
+							<?php if (!empty($eq_terms['tsi_usd_million'])): ?>
+								<tr>
+									<td class="text-muted px-0">Pita Nilai Pertanggungan</td>
+									<td class="px-0">
+										<?= htmlspecialchars($eq_terms['band_label']) ?>
+										(setara USD <?= number_format($eq_terms['tsi_usd_million'], 2, ',', '.') ?> juta<?= $eq_terms['currency'] !== 'USD' ? ', kurs acuan ' . number_format($eq_terms['usd_rate'], 2, ',', '.') . ' per USD' : '' ?>)
+									</td>
+								</tr>
+							<?php endif; ?>
+						</table>
+						<?php foreach (($eq_terms['notes'] ?? []) as $note): ?>
+							<div class="small text-warning"><?= htmlspecialchars($note) ?></div>
+						<?php endforeach; ?>
+					</div>
+				<?php endif; ?>
 
 				<div class="p-3 bg-light rounded-2 mt-4 text-muted small">
 					<p class="mb-0"><span class="font-weight-bold">Pernyataan Klausul Batasan:</span> Dokumen pengajuan ini diterbitkan secara sah oleh sistem internal BDS Brokerage untuk ditinjau oleh tim underwriter pihak perasuransian terkait. Segala bentuk perubahan nilai komersial harus melalui persetujuan tertulis pialang asuransi.</p>

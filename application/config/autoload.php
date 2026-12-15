@@ -89,7 +89,7 @@ $autoload['drivers'] = array();
 |
 |	$autoload['helper'] = array('url', 'file');
 */
-$autoload['helper'] = array('url', 'file', 'app', 'tabler_icon');
+$autoload['helper'] = array('url', 'file', 'app', 'tabler_icon', 'money');
 
 /*
 | -------------------------------------------------------------------

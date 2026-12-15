@@ -39,10 +39,18 @@ class Type_of_cover extends BaseController
 			redirect('asuransi/type_of_cover');
 		}
 
+		// Skema tarif OJK menentukan pengecekan rate; 'fire' & 'earthquake' otomatis mewajibkan kode okupasi + kelas konstruksi
+		$scheme = $this->input->post('tariff_scheme', true);
+		if (!in_array($scheme, ['none', 'fire', 'earthquake', 'motor'], true)) {
+			$scheme = 'none';
+		}
+
 		$input = [
 			'code'      => strtoupper(trim($this->input->post('code', true))),
 			'name'      => trim($this->input->post('name', true)),
 			'clause'    => $this->input->post('clause', false), // Allow Raw HTML dari CKEditor
+			'tariff_scheme'      => $scheme,
+			'requires_occupancy' => in_array($scheme, ['fire', 'earthquake'], true) ? 1 : 0, // wajib okupasi + kelas konstruksi
 			'is_active' => 1
 		];
 
@@ -73,10 +81,18 @@ class Type_of_cover extends BaseController
 			redirect('asuransi/type_of_cover');
 		}
 
+		// Skema tarif OJK menentukan pengecekan rate; 'fire' & 'earthquake' otomatis mewajibkan kode okupasi + kelas konstruksi
+		$scheme = $this->input->post('tariff_scheme', true);
+		if (!in_array($scheme, ['none', 'fire', 'earthquake', 'motor'], true)) {
+			$scheme = 'none';
+		}
+
 		$input = [
 			'code'      => strtoupper(trim($this->input->post('code', true))),
 			'name'      => trim($this->input->post('name', true)),
 			'clause'    => $this->input->post('clause', false), // Allow Raw HTML
+			'tariff_scheme'      => $scheme,
+			'requires_occupancy' => in_array($scheme, ['fire', 'earthquake'], true) ? 1 : 0, // wajib okupasi + kelas konstruksi
 			'is_active' => $this->input->post('is_active', true)
 		];
 

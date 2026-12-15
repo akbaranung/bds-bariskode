@@ -585,6 +585,8 @@
 			$('[data-toggle="tooltip"]').tooltip()
 		})
 	</script>
+
+	<script src="<?= base_url('assets/js/app-inputs.js') ?>"></script>
 </body>
 
 </html>

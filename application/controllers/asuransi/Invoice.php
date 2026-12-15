@@ -11,6 +11,7 @@ class Invoice extends BaseController
 
 		$this->load->model('Invoice_model', 'invoice_m');
 		$this->load->model('Quotation_model', 'quote_m');
+		$this->load->model('Ojk_tariff_model', 'ojk_m');
 		$this->load->model('M_coa');
 		$this->load->library(['form_validation', 'pdfgenerator']);
 		$this->load->helper('app_bds');
@@ -165,9 +166,9 @@ class Invoice extends BaseController
 			$this->session->set_flashdata(
 				'error',
 				'Nominal termin tidak konsisten dengan financial breakdown. ' .
-				'Termin ' . $instData['term_number'] . ' seharusnya Rp ' .
-				number_format($calculatedTermBill, 2, ',', '.') .
-				', tetapi data termin Rp ' . number_format($rowAmount, 2, ',', '.') . '.'
+					'Termin ' . $instData['term_number'] . ' seharusnya Rp ' .
+					number_format($calculatedTermBill, 2, ',', '.') .
+					', tetapi data termin Rp ' . number_format($rowAmount, 2, ',', '.') . '.'
 			);
 			redirect('asuransi/invoice/create');
 			exit;
@@ -189,7 +190,7 @@ class Invoice extends BaseController
 			'pph23_amount'              => $pph23Amount,
 			'brokerage_net_amount'      => $brokerageNet,
 			'premium_receivable_amount'  => $premiumReceivable,
-			'brokerage_receivable_amount'=> $brokerageReceivable,
+			'brokerage_receivable_amount' => $brokerageReceivable,
 			'insurer_payable_amount'     => $insurerPayable,
 			'status'                    => 'unpaid',
 			'created_by'                => $this->authUser['id']
@@ -273,6 +274,7 @@ class Invoice extends BaseController
 		// 3. BASIC DATA
 		// =========================================================================
 		$data['invoice'] = $invoice;
+		$data['flexas'] = $this->ojk_m->fireCoverLabelByQuotationId((int) $invoice['quotation_id']);
 
 		$data['title'] =
 			'Detail Invoice: '
@@ -564,7 +566,7 @@ class Invoice extends BaseController
 
 		$invoice = $this->invoice_m->getById($id);
 
-		if (!$invoice || $invoice['status'] !== 'draft') {
+		if (!$invoice || ($invoice['status'] !== 'draft' and $invoice['status'] !== 'cancelled')) {
 
 			$this->session->set_flashdata(
 				'error',
@@ -1015,6 +1017,7 @@ class Invoice extends BaseController
 		}
 
 		$data['invoice'] = $invoice;
+		$data['flexas'] = $this->ojk_m->fireCoverLabelByQuotationId((int) $invoice['quotation_id']);
 
 		// 📌 DINAMIS: Tarik Master Bank Aktif dari Database
 		$data['active_banks'] = $this->invoice_m->getActiveBanks($invoice['currency'] ?? 'IDR');
@@ -1069,6 +1072,7 @@ class Invoice extends BaseController
 		// Tarik master bank aktif
 		$data['active_banks'] = $this->invoice_m->getActiveBanks($primaryInvoice['currency'] ?? 'IDR');
 		$data['primary_invoice'] = $primaryInvoice;
+		$data['flexas'] = $this->ojk_m->fireCoverLabelByQuotationId((int) $primaryInvoice['quotation_id']);
 		$data['all_invoices']    = $allInvoices;
 
 		// Tarik rincian installment dari quotation
@@ -1282,14 +1286,7 @@ class Invoice extends BaseController
 				true
 			);
 
-		$amountPaid = round(
-			(float) str_replace(
-				['.', ','],
-				'',
-				$amountPaidRaw
-			),
-			2
-		);
+		$amountPaid = round(parse_money($amountPaidRaw), 2);
 
 		if ($amountPaid <= 0) {
 
@@ -3527,6 +3524,7 @@ class Invoice extends BaseController
 
 				'currency' =>
 				$currency
+
 			];
 
 			$this->loadView(
@@ -4209,15 +4207,15 @@ class Invoice extends BaseController
 		$cancelReason = $this->input->post('cancel_reason', true) ?: 'Dibatalkan oleh Tim Keuangan atas permintaan klien.';
 
 		$this->db->trans_start();
-		
+
 		$this->db->where('id', $id)->update('invoices', [
 			'status'        => 'cancelled',
 			'cancel_reason' => $cancelReason,
 			'updated_at'    => date('Y-m-d H:i:s')
 		]);
 
-		$this->db->group_start()
-			->where('invoice_id', $id)
+		$this->cb->group_start()
+			->where('id_invoice', $id)
 			->or_where('id_invoice_asuransi', $id)
 			->group_end()
 			->delete('jurnal_neraca');
