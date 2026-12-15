@@ -11,6 +11,7 @@ class Placing extends BaseController
 
 		$this->load->model('Placing_model', 'placing_m');
 		$this->load->model('Ojk_tariff_model', 'ojk_m');
+		$this->load->helper('money');
 		$this->load->model('Client_model', 'client_m');
 		$this->load->library(['form_validation', 'pdfgenerator']);
 		$this->load->helper('app_bds');
@@ -179,7 +180,7 @@ class Placing extends BaseController
 		// Kurs acuan USD: untuk pita nilai OJK (deductible & minimum hari BI) pada harta benda bila mata uang bukan USD
 		$usdRate = null;
 		if ($eqNeeds['class'] && (string) ($this->input->post('currency', true) ?: 'IDR') !== 'USD') {
-			$usdRate = (float) $this->input->post('usd_rate');
+			$usdRate = parse_money($this->input->post('usd_rate'), 'IDR');
 			if ($usdRate <= 0) {
 				$this->session->set_flashdata('error', 'Gagal! Isi Kurs Acuan USD (IDR per 1 USD) untuk menentukan pita nilai pertanggungan OJK.');
 				redirect('asuransi/placing/create');
@@ -199,18 +200,8 @@ class Placing extends BaseController
 		$preparedItems = [];
 		foreach ($inputItems as $item) {
 			$rawSum = $item['sum_insured'];
-			$currency = $this->input->post('currency', true);
-
-			if ($currency === 'USD') {
-				// Format USD (contoh: 1,250.50 -> 1250.50)
-				$cleanSum = str_replace(',', '', $rawSum);
-			} else {
-				// Format IDR (contoh: 1.250,50 -> 1250.50)
-				$cleanSum = str_replace('.', '', $rawSum);
-				$cleanSum = str_replace(',', '.', $cleanSum);
-			}
-
-			$sumInsured = (float) $cleanSum;
+			$currency   = $this->input->post('currency', true);
+			$sumInsured = parse_money($rawSum, $currency ?: 'IDR'); // 1.250,50 (IDR) / 1,250.50 (USD)
 
 			$codes = $this->normalizeItemCodes($item, $isPropertyCover);
 			if ($codes === false) {
@@ -463,7 +454,7 @@ class Placing extends BaseController
 		// Kurs acuan USD: untuk pita nilai OJK (deductible & minimum hari BI) pada harta benda bila mata uang bukan USD
 		$usdRate = null;
 		if ($eqNeeds['class'] && (string) ($this->input->post('currency', true) ?: 'IDR') !== 'USD') {
-			$usdRate = (float) $this->input->post('usd_rate');
+			$usdRate = parse_money($this->input->post('usd_rate'), 'IDR');
 			if ($usdRate <= 0) {
 				$this->session->set_flashdata('error', 'Gagal! Isi Kurs Acuan USD (IDR per 1 USD) untuk menentukan pita nilai pertanggungan OJK.');
 				redirect('asuransi/placing/edit/' . $id);
@@ -483,7 +474,7 @@ class Placing extends BaseController
 
 		$preparedItems = [];
 		foreach ($inputItems as $item) {
-			$sumInsured = (float) str_replace(['.', ','], '', $item['sum_insured']);
+			$sumInsured = parse_money($item['sum_insured'], (string) ($this->input->post('currency', true) ?: 'IDR'));
 
 			$codes = $this->normalizeItemCodes($item, $isPropertyCover);
 			if ($codes === false) {
@@ -845,8 +836,8 @@ class Placing extends BaseController
 				$minLimit = (float) $item["rate_bawah_kelas_{$cls}"];
 				$maxLimit = (float) $item["rate_atas_kelas_{$cls}"];
 
-				if ($rateRiilInput < ($minLimit - 0.0000001) || $rateRiilInput > ($maxLimit + 0.0000001)) {
-					$this->session->set_flashdata('error', 'DITOLAK SISTEM HUKUM OJK! Suku premi produk FIRE untuk kode okupasi ' . $item['occupancy_code'] . ' senilai ' . format_rate_display($rateRiilInput) . '% melanggar batas regulasi SEOJK 2017 (' . format_rate_display($minLimit) . '% - ' . format_rate_display($maxLimit) . '%).');
+				if ($rateRiilInput < $minLimit || $rateRiilInput > $maxLimit) {
+					$this->session->set_flashdata('error', 'DITOLAK SISTEM HUKUM OJK! Suku premi produk FIRE untuk kode okupasi ' . $item['occupancy_code'] . ' senilai ' . $rateRiilInput . '% melanggar batas regulasi SEOJK 2017 (' . $minLimit . '% - ' . $maxLimit . '%).');
 					redirect('asuransi/placing/approve_rate/' . $id);
 					exit;
 				}
@@ -930,7 +921,7 @@ class Placing extends BaseController
 				$accumulatedRate += (float) $extRatesInput[$c['id']];
 			}
 		}
-		$accumulatedRate = round($accumulatedRate, 9);
+		$accumulatedRate = round($accumulatedRate, 8);
 
 		$totalExtPremium = 0;
 		foreach ($extCovers as $c) {
@@ -957,8 +948,8 @@ class Placing extends BaseController
 
 		// 3. TANGKAP INPUT PARAMETER FINANSIAL
 		$brokeragePct = (float) $this->input->post('brokerage_fee_percentage', true) ?: 15.00;
-		$policyCost   = (float) str_replace(['.', ','], '', $this->input->post('policy_cost', true) ?: 0);
-		$stampDuty    = (float) str_replace(['.', ','], '', $this->input->post('stamp_duty', true) ?: 0);
+		$policyCost   = parse_money($this->input->post('policy_cost', true), $placing['currency'] ?? 'IDR');
+		$stampDuty    = parse_money($this->input->post('stamp_duty', true), $placing['currency'] ?? 'IDR');
 
 		$totalAmount  = $totalPremiumGross + $policyCost + $stampDuty;
 
@@ -1005,17 +996,7 @@ class Placing extends BaseController
 	 */
 	private function parseMoney($raw, string $currency): float
 	{
-		$raw = trim((string) $raw);
-		if ($raw === '') {
-			return 0.0;
-		}
-		if ($currency === 'USD') {
-			$clean = str_replace(',', '', $raw);
-		} else {
-			$clean = str_replace('.', '', $raw);
-			$clean = str_replace(',', '.', $clean);
-		}
-		return (float) $clean;
+		return parse_money($raw, $currency); // helper money
 	}
 
 	/**

@@ -158,11 +158,7 @@
 							<tr>
 								<td class="text-muted px-0">Type of Cover</td>
 								<td class="px-0">:</td>
-								<td class="font-weight-bold px-0 text-primary text-uppercase"><?= htmlspecialchars($placing['type_of_cover']) ?>
-									<?php if ($flexasLabel = $this->ojk_m->fireCoverLabel($placing['tariff_scheme'] ?? null)): ?>
-										<span class="badge bg-orange-lt text-orange ms-1"><?= htmlspecialchars($flexasLabel) ?></span>
-									<?php endif; ?>
-								</td>
+								<td class="font-weight-bold px-0 text-primary text-uppercase"><?= htmlspecialchars($placing['type_of_cover']) ?></td>
 							</tr>
 							<tr>
 								<td class="text-muted px-0">Currency</td>
@@ -278,7 +274,7 @@
 												<?php if (!empty($e['custom_value'])): ?><span class="badge bg-blue-lt text-blue">custom</span><?php endif; ?>
 											</td>
 											<td class="text-center">
-												<?= $e['has_rate'] ? format_rate_display($e['rate_percentage']) . '%' : '<span class="text-muted">belum di-approve</span>' ?>
+												<?= $e['has_rate'] ? format_rate($e['rate_percentage']) . '%' : '<span class="text-muted">belum di-approve</span>' ?>
 											</td>
 											<td class="text-right">
 												<?= $e['has_rate'] ? $curr . ' ' . number_format($e['premium_amount'], 2, ',', '.') : '<span class="text-muted">—</span>' ?>

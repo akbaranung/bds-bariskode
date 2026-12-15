@@ -43,6 +43,9 @@
 				$isEqProduct      = ($scheme === 'earthquake');                // rate item = tarif OJK gempa bumi
 				$enforceItemRange = $isFireProduct || ($isEqProduct && empty($ojk['errors']) && !$ojkWaived);
 				?>
+				<script>
+					window.APP_CURRENCY = <?= json_encode($curr) ?>;
+				</script>
 				<?php if (!empty($ojk['active']) && !empty($ojk['errors']) && !$ojkWaived): ?>
 					<div class="alert alert-warning">
 						<strong>Tarif OJK gempa bumi belum bisa dihitung:</strong>
@@ -156,16 +159,16 @@
 													<td class="align-middle">
 														<input type="number" name="items[<?= $item['id'] ?>][rate_percentage]"
 															class="form-control form-control-sm text-right font-monospace font-weight-bold input-rate-ojk text-primary"
-															data-index="<?= $idx ?>" value="<?= format_rate_input($item['rate_percentage']) ?>" step="any" min="0">
+															data-index="<?= $idx ?>" value="<?= rate_input($item['rate_percentage']) ?>" step="any" min="0">
 														<div class="text-danger font-weight-bold mt-1 error-msg-ojk" id="err-<?= $idx ?>" style="font-size: 11px; display:none;"></div>
 													</td>
 													<td class="text-center align-middle font-monospace small text-muted">
 														<?php if ($isEqProduct && $eqExp && !$ojkWaived): ?>
-															<span class="text-danger"><?= format_rate_display($eqExp['percent']) ?>%</span>
+															<span class="text-danger"><?= format_rate($eqExp['percent']) ?>%</span>
 															<div style="font-size: 75%;"><?= htmlspecialchars($eqExp['label']) ?></div>
 														<?php elseif ($isFireProduct): ?>
-															<span class="text-danger"><?= format_rate_display((float)$item['min_limit']) ?>%</span><br>s/d<br>
-															<span class="text-danger"><?= format_rate_display((float)$item['max_limit']) ?>%</span>
+															<span class="text-danger"><?= number_format((float)$item['min_limit'], 2, ',', '.') ?>%</span><br>s/d<br>
+															<span class="text-danger"><?= number_format((float)$item['max_limit'], 2, ',', '.') ?>%</span>
 														<?php else: ?>
 															<span class="badge bg-blue-lt text-blue font-weight-bold">Bebas</span>
 														<?php endif; ?>
@@ -224,7 +227,7 @@
 											<tbody id="wrapper-terms">
 												<tr>
 													<td class="text-center wrapper-index font-weight-bold text-primary align-middle">1</td>
-													<td><input type="number" name="installments[0][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" placeholder="100" min="1" max="100" value="100" required></td>
+													<td><input type="number" name="installments[0][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" placeholder="100" step="any" min="0.0001" max="100" value="100" required></td>
 													<td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display"><?= $curr ?> 0,00</td>
 													<td><input type="date" name="installments[0][due_date]" class="form-control form-control-sm font-monospace" value="<?= date('Y-m-d') ?>" required></td>
 													<td class="text-center text-muted align-middle">—</td>
@@ -282,7 +285,7 @@
 												</td>
 												<td>
 													<div class="input-group input-group-sm">
-														<input type="number" name="sindikasi[0][share_percentage]" class="form-control text-center insurer-share-pct font-weight-bold" value="100.00" step="0.01" min="0.01" max="100" required>
+														<input type="number" name="sindikasi[0][share_percentage]" class="form-control text-center insurer-share-pct font-weight-bold" value="100.00" step="any" min="0.01" max="100" required>
 														<div class="input-group-append"><span class="input-group-text">%</span></div>
 													</div>
 												</td>
@@ -321,10 +324,10 @@
 														<?php if (($e['tariff_type'] ?? null) === 'earthquake' && !empty($ojk['eq_ext']) && !$ojkWaived): ?>
 															<div class="small text-muted font-weight-normal">
 																Tarif OJK gempa bumi:
-																<?php if (abs($ojk['eq_ext']['max'] - $ojk['eq_ext']['min']) < 0.000001): ?>
-																	harus <?= format_rate_display($ojk['eq_ext']['min']) ?>%
+																<?php if (abs($ojk['eq_ext']['max'] - $ojk['eq_ext']['min']) < 0.00005): ?>
+																	harus <?= format_rate($ojk['eq_ext']['min']) ?>%
 																<?php else: ?>
-																	<?= format_rate_display($ojk['eq_ext']['min']) ?>% s/d <?= format_rate_display($ojk['eq_ext']['max']) ?>%
+																	<?= format_rate($ojk['eq_ext']['min']) ?>% s/d <?= format_rate($ojk['eq_ext']['max']) ?>%
 																<?php endif; ?>
 																<br><?= htmlspecialchars($ojk['eq_ext']['label']) ?>
 															</div>
@@ -342,12 +345,12 @@
 													<td>
 														<input type="number" step="any" min="0" <?= $e['is_bi'] ? 'readonly' : '' ?> class="form-control form-control-sm text-end ext-rate <?= $e['is_bi'] ? 'bg-light' : '' ?>"
 															name="extensions[<?= $i ?>][rate_percentage]"
-															value="<?= $e['has_rate'] ? format_rate_input($e['rate_percentage']) : '0' ?>">
+															value="<?= $e['has_rate'] ? rate_input($e['rate_percentage']) : '0.0000' ?>">
 													</td>
 													<td>
-														<input type="number" step="0.01" min="0" class="form-control form-control-sm text-end ext-custom"
+														<input type="text" class="form-control form-control-sm text-end ext-custom input-money"
 															name="extensions[<?= $i ?>][custom_value]"
-															value="<?= !empty($e['custom_value']) ? number_format($e['custom_value'], 2, '.', '') : '' ?>"
+															value="<?= !empty($e['custom_value']) ? format_money($e['custom_value'], $curr) : '' ?>"
 															placeholder="Kosong = total TSI">
 													</td>
 													<td class="text-end font-monospace ext-premi">0,00</td>
@@ -387,7 +390,7 @@
 								<div class="form-group mb-2">
 									<label class="small text-muted font-weight-bold">Suku Komisi Pialang / Brokerage Fee (%)</label>
 									<div class="input-group input-group-sm">
-										<input type="number" name="brokerage_fee_percentage" id="brokerage-fee-pct" class="form-control text-right font-monospace font-weight-bold text-success" value="<?= $placing['brokerage_fee_percentage'] ?>" step="0.01" min="0" max="100" required>
+										<input type="number" name="brokerage_fee_percentage" id="brokerage-fee-pct" class="form-control text-right font-monospace font-weight-bold text-success" value="<?= $placing['brokerage_fee_percentage'] ?>" step="any" min="0" max="100" required>
 										<div class="input-group-append"><span class="input-group-text">%</span></div>
 									</div>
 								</div>
@@ -401,7 +404,7 @@
 
 									<div id="wrap-discount-pct">
 										<div class="input-group input-group-sm">
-											<input type="number" id="discount-pct" class="form-control text-right font-monospace font-weight-bold" placeholder="0.00" value="0.00" step="0.01" min="0" max="100">
+											<input type="number" id="discount-pct" class="form-control text-right font-monospace font-weight-bold" placeholder="0.00" value="0.00" step="any" min="0" max="100">
 											<div class="input-group-append"><span class="input-group-text">%</span></div>
 										</div>
 									</div>
@@ -409,7 +412,7 @@
 									<div id="wrap-discount-nominal" style="display:none;">
 										<div class="input-group input-group-sm">
 											<div class="input-group-prepend"><span class="input-group-text"><?= $curr ?></span></div>
-											<input type="text" id="discount-nominal" class="form-control text-right font-monospace font-weight-bold calc-trigger" placeholder="0" value="0">
+											<input type="text" id="discount-nominal" class="form-control text-right font-monospace font-weight-bold calc-trigger input-money" data-default-zero placeholder="0,00" value="<?= format_money(0, $curr) ?>">
 										</div>
 									</div>
 									<div class="alert alert-danger mt-1 py-1 px-2" id="warn-discount-capped" style="display:none; font-size:11px;">
@@ -440,11 +443,11 @@
 
 								<div class="form-group mb-2">
 									<label class="small text-muted mb-1 font-weight-bold">Biaya Polis (Policy Cost)</label>
-									<input type="text" name="policy_cost" id="policy-cost" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" value="<?= number_format($placing['policy_cost'], 0, ',', '.') ?>" placeholder="0" required>
+									<input type="text" name="policy_cost" id="policy-cost" class="form-control form-control-sm font-monospace text-right calc-trigger input-money font-weight-bold" data-default-zero value="<?= format_money($placing['policy_cost'], $curr) ?>" placeholder="0,00" required>
 								</div>
 								<div class="form-group mb-3">
 									<label class="small text-muted mb-1 font-weight-bold">Meterai (Stamp Duty)</label>
-									<input type="text" name="stamp_duty" id="stamp-duty" class="form-control form-control-sm font-monospace text-right calc-trigger font-weight-bold" value="<?= number_format($placing['stamp_duty'], 0, ',', '.') ?>" placeholder="0" required>
+									<input type="text" name="stamp_duty" id="stamp-duty" class="form-control form-control-sm font-monospace text-right calc-trigger input-money font-weight-bold" data-default-zero value="<?= format_money($placing['stamp_duty'], $curr) ?>" placeholder="0,00" required>
 								</div>
 
 								<hr class="my-3">
@@ -562,9 +565,7 @@
 
 		function parseInputValue(valStr) {
 			if (!valStr) return 0;
-			// Hapus semua karakter selain angka
-			let clean = valStr.toString().replace(/[^0-9]/g, '');
-			return parseFloat(clean) || 0;
+			return AppInputs.parseMoney(valStr, currencyCode); // mengikuti mata uang dokumen (IDR 1.250,50 / USD 1,250.50)
 		}
 
 		function calcExtensions(totalSumInsured) {
@@ -580,14 +581,13 @@
 			$('.ext-cover-row[data-bi="0"] .ext-rate').each(function() {
 				acc += parseFloat($(this).val()) || 0;
 			});
-			acc = parseFloat(acc.toFixed(9));
-			const accStr = acc === 0 ? '0' : acc.toFixed(9).replace(/\.?0+$/, '');
-			$('.ext-cover-row[data-bi="1"] .ext-rate').val(accStr);
+			acc = AppInputs.round8(acc);
+			$('.ext-cover-row[data-bi="1"] .ext-rate').val(AppInputs.rateStr(acc));
 
 			let total = 0;
 			$('.ext-cover-row').each(function() {
 				const rate = parseFloat($(this).find('.ext-rate').val()) || 0;
-				const custom = parseFloat($(this).find('.ext-custom').val()) || 0;
+				const custom = AppInputs.getMoney($(this).find('.ext-custom'));
 				// premi BI = basis x rate% x (pengali 1/100) x (pengali 2/100); perluasan lain pengali 1
 				const factor = $(this).data('bi') == 1 ? (($(this).data('f1') || 100) / 100) * (($(this).data('f2') || 100) / 100) : 1;
 				const premi = Math.round(((custom > 0 ? custom : totalSumInsured) * rate / 100 * factor) * 100) / 100;
@@ -647,7 +647,7 @@
 			}
 
 			$('#discount-nominal-hidden').val(discountNominal.toFixed(2));
-			$('#discount-pct-hidden').val(discountPctFinal.toFixed(4));
+			$('#discount-pct-hidden').val(AppInputs.rateStr(discountPctFinal));
 			$('#discount-mode-hidden').val(discountMode);
 
 			let brokerageGrossAmount = (totalPremiumGross * brokerageFeePct) / 100;
@@ -706,15 +706,8 @@
 			$('#txt-total-nominal-terms').text(currencyCode + ' ' + fmt.format(grandTotal));
 		}
 
-		// 📌 EVENT TRIGGER AUTO-FORMAT MASKING INPUT
-		$('.calc-trigger').on('keyup input change', function() {
-			let rawVal = $(this).val().replace(/[^0-9]/g, '');
-			if (rawVal !== '') {
-				let formatted = new Intl.NumberFormat('id-ID').format(rawVal);
-				$(this).val(formatted);
-			} else {
-				$(this).val('0');
-			}
+		// Format nominal (ribuan + 2 desimal) ditangani global oleh app-inputs.js; di sini hanya hitung ulang
+		$('.calc-trigger').on('input change', function() {
 			calculateGrandTotal();
 			validateAndLockSystem();
 		});
@@ -890,7 +883,7 @@
 			let htmlRow = `
 				<tr>
 					<td class="text-center wrapper-index font-weight-bold text-primary align-middle"></td>
-					<td><input type="number" name="installments[${termIndex}][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" placeholder="20" min="1" max="100" value="20" required></td>
+					<td><input type="number" name="installments[${termIndex}][percentage]" class="form-control form-control-sm text-center term-pct font-weight-bold" placeholder="20" step="any" min="0.0001" max="100" value="20" required></td>
 					<td class="text-right align-middle font-monospace font-weight-bold text-dark term-nominal-display">${currencyCode} 0,00</td>
 					<td><input type="date" name="installments[${termIndex}][due_date]" class="form-control form-control-sm font-monospace" required value="${defaultDueDate}"></td>
 					<td class="text-center align-middle"><button type="button" class="btn btn-sm btn-danger btn-remove-term">X</button></td>
@@ -974,7 +967,7 @@
 					</td>
 					<td>
 						<div class="input-group input-group-sm">
-							<input type="number" name="sindikasi[${insurerIndex}][share_percentage]" class="form-control text-center insurer-share-pct font-weight-bold" value="0.00" step="0.01" min="0.01" max="100" required>
+							<input type="number" name="sindikasi[${insurerIndex}][share_percentage]" class="form-control text-center insurer-share-pct font-weight-bold" value="0.00" step="any" min="0.01" max="100" required>
 							<div class="input-group-append"><span class="input-group-text">%</span></div>
 						</div>
 					</td>

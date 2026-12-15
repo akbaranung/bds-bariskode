@@ -334,7 +334,7 @@
 						<?php foreach ($insurers as $ins): ?>
 							<li>
 								<strong><?= htmlspecialchars($ins['insurer_name']) ?></strong>
-								(<?= ucfirst($ins['type']) ?> - <?= number_format($ins['share_percentage'], 4, ',', '.') ?>%)
+								(<?= ucfirst($ins['type']) ?> - <?= format_rate($ins['share_percentage']) ?>%)
 							</li>
 						<?php endforeach; ?>
 					</ol>
@@ -550,7 +550,7 @@
 							<span style="color: #555; font-size: 8.5pt;"><?= nl2br(htmlspecialchars($item['risk_location'])) ?></span>
 						</td>
 						<td class="text-end"><?= number_format($item['sum_insured'], 2, ',', '.') ?></td>
-						<td class="text-center"><?= format_rate_display($item['rate_percentage']) ?>%</td>
+						<td class="text-center"><?= format_rate($item['rate_percentage']) ?>%</td>
 						<td class="text-end"><?= number_format($item['premium_amount'], 2, ',', '.') ?></td>
 					</tr>
 				<?php endforeach; ?>
@@ -598,7 +598,7 @@
 				<?php foreach ($extensions as $e): ?>
 					<tr>
 						<td><?= htmlspecialchars($e['name']) ?><?php if (!empty($e['indemnity_label'])): ?><br><span style="font-size: 8pt; color: #555;">Indemnity: <?= htmlspecialchars($e['indemnity_label']) ?> (<?= (float) $e['indemnity_factor_1'] ?>% x <?= (float) $e['indemnity_factor_2'] ?>%)</span><?php endif; ?></td>
-						<td class="text-center"><?= format_rate_display($e['rate_percentage']) ?>%</td>
+						<td class="text-center"><?= format_rate($e['rate_percentage']) ?>%</td>
 						<td class="text-end"><?= number_format($e['base_value'], 2, ',', '.') ?></td>
 						<td class="text-end"><?= number_format($e['premium_amount'], 2, ',', '.') ?></td>
 					</tr>

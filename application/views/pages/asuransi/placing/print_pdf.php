@@ -263,7 +263,7 @@
 		<tr>
 			<td class="info-label">Type of Cover</td>
 			<td class="info-colon">:</td>
-			<td class="info-value"><?= htmlspecialchars($placing['type_of_cover']) ?><?php if ($flexasLabel = $this->ojk_m->fireCoverLabel($placing['tariff_scheme'] ?? null)): ?> (<?= htmlspecialchars($flexasLabel) ?>)<?php endif; ?></td>
+			<td class="info-value"><?= htmlspecialchars($placing['type_of_cover']) ?></td>
 		</tr>
 		<tr>
 			<td class="info-label">Currency</td>
@@ -417,7 +417,7 @@
 						<td><?= nl2br(htmlspecialchars($item['risk_location'])) ?></td>
 						<!-- 📌 PENAMBAHAN KOLOM RATE OJK (%) -->
 						<td class="text-center">
-							<?= format_rate_display($item['rate_percentage'] ?? $item['rate_ojk'] ?? 0) ?>%
+							<?= format_rate($item['rate_percentage'] ?? $item['rate_ojk'] ?? 0) ?>%
 						</td>
 						<td class="text-end"><?= number_format($item['sum_insured'], 2, ',', '.') ?></td>
 					</tr>
@@ -458,7 +458,7 @@
 				<?php foreach ($extensions as $e): ?>
 					<tr>
 						<td><?= htmlspecialchars($e['name']) ?><?php if (!empty($e['indemnity_label'])): ?><br><span style="font-size: 8pt; color: #555;">Indemnity: <?= htmlspecialchars($e['indemnity_label']) ?> (<?= (float) $e['indemnity_factor_1'] ?>% x <?= (float) $e['indemnity_factor_2'] ?>%)</span><?php endif; ?></td>
-						<td class="text-center"><?= $e['has_rate'] ? format_rate_display($e['rate_percentage']) . '%' : 'TBA' ?></td>
+						<td class="text-center"><?= $e['has_rate'] ? format_rate($e['rate_percentage']) . '%' : 'TBA' ?></td>
 						<td class="text-end"><?= number_format($e['base_value'], 2, ',', '.') ?></td>
 						<td class="text-end"><?= $e['has_rate'] ? number_format($e['premium_amount'], 2, ',', '.') : 'TBA' ?></td>
 					</tr>

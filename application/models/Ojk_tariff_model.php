@@ -323,14 +323,7 @@ class Ojk_tariff_model extends CI_Model
 
     private function pct(float $v): string
     {
-        $formatted = number_format(abs($v), 9, '.', '');
-        $parts     = explode('.', $formatted);
-        $dec       = rtrim($parts[1] ?? '', '0');
-        if (strlen($dec) < 2) {
-            $dec = str_pad($dec, 2, '0');
-        }
-        $intStr = ($v < 0 ? '-' : '') . number_format((int) $parts[0], 0, '', '.');
-        return ($dec !== '' ? ($intStr . ',' . $dec) : $intStr) . '%';
+        return (function_exists('format_rate') ? format_rate($v) : number_format($v, 4, ',', '.')) . '%';
     }
 
 	/* ------------------------------------------------------------------ validasi */

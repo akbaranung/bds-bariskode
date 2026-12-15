@@ -122,7 +122,7 @@
 
 							<div class="mb-3" id="usd-rate-wrap" style="display:none">
 								<label class="form-label required">Kurs Acuan USD (IDR per 1 USD)</label>
-								<input type="number" step="0.01" min="1" name="usd_rate" id="usd_rate" class="form-control text-end" placeholder="mis. 16250" value="<?= !empty($placing['usd_rate']) ? (float) $placing['usd_rate'] : '' ?>">
+								<input type="text" name="usd_rate" id="usd_rate" class="form-control text-end input-money" data-fmt="id" placeholder="mis. 16.250,00" value="<?= !empty($placing['usd_rate']) ? format_money($placing['usd_rate'], 'IDR') : '' ?>">
 								<small class="text-muted">Dipakai menentukan pita nilai pertanggungan OJK (deductible &amp; minimum hari BI). Bukan kurs transaksi.</small>
 							</div>
 
@@ -147,7 +147,7 @@
 							<div class="mb-3">
 								<label class="form-label required">Estimasi Komisi Pialang / Brokerage Fee (%)</label>
 								<div class="input-group">
-									<input type="number" step="0.01" min="0" max="100" name="brokerage_fee_percentage" class="form-control font-weight-bold text-right" value="<?= htmlspecialchars($placing['brokerage_fee_percentage'] ?? '20.00') ?>" required>
+									<input type="number" step="any" min="0" max="100" name="brokerage_fee_percentage" class="form-control font-weight-bold text-right" value="<?= htmlspecialchars($placing['brokerage_fee_percentage'] ?? '20.00') ?>" required>
 									<span class="input-group-text">%</span>
 								</div>
 								<small class="text-muted">Dapat disesuaikan jika terdapat kesepakatan revisi komisi khusus dengan asuransi.</small>
@@ -285,9 +285,7 @@
 										<?php
 										$isUSD = ($placing['currency'] === 'USD');
 										foreach ($placing['items'] as $index => $item):
-											$formattedSum = $isUSD
-												? number_format($item['sum_insured'], 0, '.', ',')
-												: number_format($item['sum_insured'], 0, ',', '.');
+											$formattedSum = format_money($item['sum_insured'], $placing['currency'] ?? 'IDR');
 										?>
 											<tr class="item-row">
 												<td class="align-top">
@@ -407,9 +405,11 @@
 			const isAcc = String($row.find('select[name$="[master_extension_id]"] option:selected').data('acc')) === '1';
 			const $sel = $row.find('.ext-indemnity');
 			$sel.toggle(isAcc).prop('required', isAcc);
+			$sel.next('.select2-container').toggle(isAcc); // wadah Select2 ikut tampil/sembunyi
 			$row.find('.ext-indemnity-na').toggle(!isAcc);
 			if (!isAcc) {
 				$sel.val('');
+				AppInputs.sync($sel);
 			}
 		}
 		$(document).on('change', 'select[name$="[master_extension_id]"]', function() {
@@ -471,6 +471,7 @@
 			if (selectedId) {
 				$r.val(String(selectedId));
 			}
+			AppInputs.sync($r); // segarkan tampilan Select2 tanpa memicu handler aplikasi
 			showZone($row);
 		}
 
@@ -488,6 +489,7 @@
 				});
 				if (r) {
 					$p.val(r[1]);
+					AppInputs.sync($p);
 					fillRegencies($row, sel);
 				}
 			}
@@ -544,9 +546,11 @@
 				if (resetValues) {
 					if (prop && !$cls.val()) {
 						$cls.val('1');
+						AppInputs.sync($cls);
 					} // default lama: Kelas I
 					if (!prop) {
 						$cls.val('');
+						AppInputs.sync($cls);
 					} // produk non-properti: tanpa kelas
 				}
 			});
@@ -604,7 +608,9 @@
 			$('#wrapper-items').append(htmlRow);
 
 			// baris baru: ikuti aturan produk saat ini
-			$('#wrapper-items .item-row').last().find('select[name$="[construction_class]"]').val(isPropertyCover() ? '1' : '');
+			$('#wrapper-items .item-row').last().find('select[name$="[construction_class]"]').val(isPropertyCover() ? '1' : '').each(function() {
+				AppInputs.sync(this);
+			});
 			initEqRow($('#wrapper-items .item-row').last());
 			applyEqRules();
 			applyPropertyRules(false);
@@ -615,18 +621,7 @@
 			$(this).closest('tr').remove();
 		});
 
-		$(document).on('keyup', '.input-money', function() {
-			let curr = $('select[name="currency"]').val();
-			let val = $(this).val().replace(/[^0-9]/g, '');
-
-			if (val !== '') {
-				if (curr === 'USD') {
-					$(this).val(new Intl.NumberFormat('en-US').format(val));
-				} else {
-					$(this).val(new Intl.NumberFormat('id-ID').format(val));
-				}
-			}
-		});
+		// Format nominal (ribuan + 2 desimal), rate dinamis & Select2 ditangani global oleh app-inputs.js
 
 		$('input[name="insured_period"]').change(function() {
 			if ($(this).val() === 'tba') {
@@ -643,6 +638,7 @@
 
 			if (isPropertyCover()) {
 				$('select[name="extended_type_of_cover"]').val('').prop('disabled', true).trigger('change');
+				AppInputs.sync($('select[name="extended_type_of_cover"]'));
 			} else {
 				$('select[name="extended_type_of_cover"]').prop('disabled', false);
 			}

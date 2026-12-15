@@ -113,7 +113,7 @@
 
 							<div class="mb-3" id="usd-rate-wrap" style="display:none">
 								<label class="form-label required">Kurs Acuan USD (IDR per 1 USD)</label>
-								<input type="number" step="0.01" min="1" name="usd_rate" id="usd_rate" class="form-control text-end" placeholder="mis. 16250" value="">
+								<input type="text" name="usd_rate" id="usd_rate" class="form-control text-end input-money" data-fmt="id" placeholder="mis. 16.250,00" value="">
 								<small class="text-muted">Dipakai menentukan pita nilai pertanggungan OJK (deductible &amp; minimum hari BI). Bukan kurs transaksi.</small>
 							</div>
 
@@ -236,7 +236,7 @@
 												<select name="items[0][occupancy_code]" class="form-control form-control-sm fw-medium select2" required>
 													<option value="">-- Pilih Kode Okupasi --</option>
 													<?php foreach ($occupancies as $occ): ?>
-														<option value="<?= $occ['code'] ?>"><?= htmlspecialchars($occ['code']) ?> - <?= htmlspecialchars($occ['description']) ?> (Min: <?= number_format($occ['rate_bawah_kelas_1'], 4, ',', '.') ?>%)</option>
+														<option value="<?= $occ['code'] ?>"><?= htmlspecialchars($occ['code']) ?> - <?= htmlspecialchars($occ['description']) ?> (Min: <?= format_rate($occ['rate_bawah_kelas_1']) ?>%)</option>
 													<?php endforeach; ?>
 												</select>
 											</td>
@@ -304,7 +304,7 @@
 		const occupanciesOptions = `
          <option value="">-- Pilih Kode Okupasi --</option>
          <?php foreach ($occupancies as $occ): ?>
-            <option value="<?= $occ['code'] ?>"><?= htmlspecialchars($occ['code']) ?> - <?= htmlspecialchars($occ['description']) ?> (Min: <?= number_format($occ['rate_bawah_kelas_1'], 4, ',', '.') ?>%)</option>
+            <option value="<?= $occ['code'] ?>"><?= htmlspecialchars($occ['code']) ?> - <?= htmlspecialchars($occ['description']) ?> (Min: <?= format_rate($occ['rate_bawah_kelas_1']) ?>%)</option>
          <?php endforeach; ?>
       `;
 
@@ -340,9 +340,11 @@
 			const isAcc = String($row.find('select[name$="[master_extension_id]"] option:selected').data('acc')) === '1';
 			const $sel = $row.find('.ext-indemnity');
 			$sel.toggle(isAcc).prop('required', isAcc);
+			$sel.next('.select2-container').toggle(isAcc); // wadah Select2 ikut tampil/sembunyi
 			$row.find('.ext-indemnity-na').toggle(!isAcc);
 			if (!isAcc) {
 				$sel.val('');
+				AppInputs.sync($sel);
 			}
 		}
 		$(document).on('change', 'select[name$="[master_extension_id]"]', function() {
@@ -404,6 +406,7 @@
 			if (selectedId) {
 				$r.val(String(selectedId));
 			}
+			AppInputs.sync($r); // segarkan tampilan Select2 tanpa memicu handler aplikasi
 			showZone($row);
 		}
 
@@ -421,6 +424,7 @@
 				});
 				if (r) {
 					$p.val(r[1]);
+					AppInputs.sync($p);
 					fillRegencies($row, sel);
 				}
 			}
@@ -477,9 +481,11 @@
 				if (resetValues) {
 					if (prop && !$cls.val()) {
 						$cls.val('1');
+						AppInputs.sync($cls);
 					} // default lama: Kelas I
 					if (!prop) {
 						$cls.val('');
+						AppInputs.sync($cls);
 					} // produk non-properti: tanpa kelas
 				}
 			});
@@ -537,7 +543,9 @@
 			$('#wrapper-items').append(htmlRow);
 
 			// baris baru: ikuti aturan produk saat ini
-			$('#wrapper-items .item-row').last().find('select[name$="[construction_class]"]').val(isPropertyCover() ? '1' : '');
+			$('#wrapper-items .item-row').last().find('select[name$="[construction_class]"]').val(isPropertyCover() ? '1' : '').each(function() {
+				AppInputs.sync(this);
+			});
 			initEqRow($('#wrapper-items .item-row').last());
 			applyEqRules();
 			applyPropertyRules(false);
@@ -548,47 +556,7 @@
 			$(this).closest('tr').remove();
 		});
 
-		// Auto masking dinamis sesuai pilihan Currency
-		$(document).on('keyup change', '.input-money', function() {
-			let curr = $('select[name="currency"]').val();
-			let rawVal = $(this).val();
-
-			if (curr === 'USD') {
-				// USD: Format ribuan pakai koma, desimal pakai titik
-				let cleanVal = rawVal.replace(/[^0-9.]/g, '');
-				let parts = cleanVal.split('.');
-
-				// Format bagian ribuan
-				if (parts[0] !== undefined) {
-					parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-				}
-
-				// Jika user mengetik titik desimal
-				if (parts.length > 1) {
-					let decimal = parts[1].substring(0, 2); // Maks 2 digit desimal
-					$(this).val(parts[0] + '.' + decimal);
-				} else {
-					$(this).val(parts[0]);
-				}
-			} else {
-				// IDR: Format ribuan pakai titik, desimal pakai koma
-				let cleanVal = rawVal.replace(/[^0-9,]/g, '');
-				let parts = cleanVal.split(',');
-
-				// Format bagian ribuan
-				if (parts[0] !== undefined) {
-					parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-				}
-
-				// Jika user mengetik koma desimal
-				if (parts.length > 1) {
-					let decimal = parts[1].substring(0, 2); // Maks 2 digit desimal
-					$(this).val(parts[0] + ',' + decimal);
-				} else {
-					$(this).val(parts[0]);
-				}
-			}
-		});
+		// Format nominal (ribuan + 2 desimal), rate dinamis & Select2 ditangani global oleh app-inputs.js
 
 		if ($('input[name="insured_period"]:checked').val() === 'tba') {
 			$('input[name="period_start"], input[name="period_end"]').prop('disabled', true);
@@ -621,6 +589,7 @@
 
 			if (isPropertyCover()) {
 				$('select[name="extended_type_of_cover"]').val('').prop('disabled', true).trigger('change');
+				AppInputs.sync($('select[name="extended_type_of_cover"]'));
 			} else {
 				$('select[name="extended_type_of_cover"]').prop('disabled', false);
 			}
