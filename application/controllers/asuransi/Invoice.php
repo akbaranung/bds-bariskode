@@ -507,6 +507,47 @@ class Invoice extends BaseController
 			&& count($data['co_insurers']) > 1;
 
 		// =========================================================================
+		// CO-INSURANCE SETTLEMENT (estimasi per penanggung)
+		// =========================================================================
+		/*
+		 * Rumus SAMA dengan pay_insurer() agar angka di layar = angka yang dicairkan:
+		 *   gross      = gross premium x share%
+		 *   brokerage  = brokerage gross x share%
+		 *   policy & stamp hanya untuk LEADER
+		 *   settlement = (gross - brokerage) + policy + stamp + (PPh23 x share%)
+		 * Key = id baris quotation_insurers (sama dengan key input co_bank_info / co_source_bank_id).
+		 */
+		$data['co_settlements'] = [];
+
+		if (!empty($data['co_insurers'])) {
+			$fin            = $this->getInvoiceFinancialSnapshot($invoice);
+			$grossPremium   = round((float) $fin['gross_premium'], 2);
+			$brokerageGross = round((float) $fin['brokerage_gross'], 2);
+			$pph23          = round((float) $fin['pph23'], 2);
+
+			foreach ($data['co_insurers'] as $co) {
+				$sharePct = (float) ($co['share_percentage'] ?? 0);
+				$isLead   = (($co['type'] ?? '') === 'lead');
+
+				$coGross     = round(($grossPremium * $sharePct) / 100, 2);
+				$coBrokerage = round(($brokerageGross * $sharePct) / 100, 2);
+				$coPolicy    = $isLead ? round((float) $fin['policy_cost'], 2) : 0.00;
+				$coStamp     = $isLead ? round((float) $fin['stamp_duty'], 2) : 0.00;
+				$coPph23     = round(($pph23 * $sharePct) / 100, 2);
+
+				$data['co_settlements'][(int) $co['id']] = [
+					'share_percentage' => $sharePct,
+					'gross'            => $coGross,
+					'brokerage'        => $coBrokerage,
+					'policy_cost'      => $coPolicy,
+					'stamp_duty'       => $coStamp,
+					'pph23'            => $coPph23,
+					'settlement'       => round(($coGross - $coBrokerage) + $coPolicy + $coStamp + $coPph23, 2),
+				];
+			}
+		}
+
+		// =========================================================================
 		// CO-INSURANCE BANK DATA
 		// =========================================================================
 
