@@ -185,7 +185,7 @@ class Quotation extends BaseController
 		// 	$this->input->post('policy_cost', true)
 		// );
 
-		$policyCost = parse_money($this->input->post('policy_cost', true));
+		$policyCost = parse_money($this->input->post('policy_cost', true), $placing['currency'] ?? 'IDR');
 
 		// $stampDuty = (float) str_replace(
 		// 	['.', ','],
@@ -193,7 +193,7 @@ class Quotation extends BaseController
 		// 	$this->input->post('stamp_duty', true)
 		// );
 
-		$stampDuty = parse_money($this->input->post('stamp_duty', true));
+		$stampDuty = parse_money($this->input->post('stamp_duty', true), $placing['currency'] ?? 'IDR');
 
 		/*
     |--------------------------------------------------------------------------

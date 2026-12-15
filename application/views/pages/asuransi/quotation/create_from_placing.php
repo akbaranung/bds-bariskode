@@ -589,7 +589,10 @@
 				const rate = parseFloat($(this).find('.ext-rate').val()) || 0;
 				const custom = AppInputs.getMoney($(this).find('.ext-custom'));
 				// premi BI = basis x rate% x (pengali 1/100) x (pengali 2/100); perluasan lain pengali 1
-				const factor = $(this).data('bi') == 1 ? (($(this).data('f1') || 100) / 100) * (($(this).data('f2') || 100) / 100) : 1;
+				// pengali 0 tetap 0; hanya nilai kosong/tidak valid yang dianggap 100
+				const f1 = parseFloat($(this).attr('data-f1'));
+				const f2 = parseFloat($(this).attr('data-f2'));
+				const factor = $(this).data('bi') == 1 ? ((isNaN(f1) ? 100 : f1) / 100) * ((isNaN(f2) ? 100 : f2) / 100) : 1;
 				const premi = Math.round(((custom > 0 ? custom : totalSumInsured) * rate / 100 * factor) * 100) / 100;
 
 				// tarif OJK gempa bumi pada perluasan: rate harus di dalam [min, max]
@@ -616,7 +619,7 @@
 				let rate = parseFloat($(this).find('.input-rate-ojk').val()) || 0;
 
 				totalSumInsured += si;
-				totalPremiumGross += (si * rate) / 100;
+				totalPremiumGross += Math.round(((si * rate) / 100) * 100) / 100; // dibulatkan per item, sama dengan server
 			});
 
 			// Premi perluasan ikut masuk gross (diskon, brokerage, sindikasi, cicilan memakai angka ini)
