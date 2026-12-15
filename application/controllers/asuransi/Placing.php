@@ -836,8 +836,9 @@ class Placing extends BaseController
 				$minLimit = (float) $item["rate_bawah_kelas_{$cls}"];
 				$maxLimit = (float) $item["rate_atas_kelas_{$cls}"];
 
-				if ($rateRiilInput < $minLimit || $rateRiilInput > $maxLimit) {
-					$this->session->set_flashdata('error', 'DITOLAK SISTEM HUKUM OJK! Suku premi produk FIRE untuk kode okupasi ' . $item['occupancy_code'] . ' senilai ' . $rateRiilInput . '% melanggar batas regulasi SEOJK 2017 (' . $minLimit . '% - ' . $maxLimit . '%).');
+				// Toleransi kecil agar rate yang tepat di batas tidak ditolak karena selisih pembulatan float
+				if ($rateRiilInput < ($minLimit - 0.0000001) || $rateRiilInput > ($maxLimit + 0.0000001)) {
+					$this->session->set_flashdata('error', 'DITOLAK SISTEM HUKUM OJK! Suku premi produk FIRE untuk kode okupasi ' . $item['occupancy_code'] . ' senilai ' . format_rate_display($rateRiilInput) . '% melanggar batas regulasi SEOJK 2017 (' . format_rate_display($minLimit) . '% - ' . format_rate_display($maxLimit) . '%).');
 					redirect('asuransi/placing/approve_rate/' . $id);
 					exit;
 				}
@@ -903,7 +904,7 @@ class Placing extends BaseController
 
 		foreach ($items as $it) {
 			$rateVal   = (float) ($ratesInput[$it['id']] ?? 0);
-			$itemGross = ($it['sum_insured'] * $rateVal) / 100;
+			$itemGross = round(((float) $it['sum_insured'] * $rateVal) / 100, 2); // dibulatkan per item, sama dengan Quotation::store()
 
 			// Simpan rate % yang disetujui ke masing-masing item
 			$this->db->where('id', $it['id'])->update('placing_items', ['rate_percentage' => $rateVal]);
@@ -947,7 +948,8 @@ class Placing extends BaseController
 		$totalPremiumGross += $totalExtPremium;
 
 		// 3. TANGKAP INPUT PARAMETER FINANSIAL
-		$brokeragePct = (float) $this->input->post('brokerage_fee_percentage', true) ?: 15.00;
+		$brokerageRaw = $this->input->post('brokerage_fee_percentage', true);
+		$brokeragePct = ($brokerageRaw === null || trim((string) $brokerageRaw) === '') ? 15.00 : (float) $brokerageRaw; // 0% tetap 0%, default 15% hanya bila kosong
 		$policyCost   = parse_money($this->input->post('policy_cost', true), $placing['currency'] ?? 'IDR');
 		$stampDuty    = parse_money($this->input->post('stamp_duty', true), $placing['currency'] ?? 'IDR');
 

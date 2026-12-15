@@ -350,7 +350,7 @@ class Quotation extends BaseController
 				}
 
 				$rate   = (float) ($ext['rate_percentage'] ?? 0);
-				$custom = (isset($ext['custom_value']) && $ext['custom_value'] !== '') ? (float) $ext['custom_value'] : 0.0;
+				$custom = (isset($ext['custom_value']) && $ext['custom_value'] !== '') ? parse_money($ext['custom_value'], $placing['currency'] ?? 'IDR') : 0.0; // nominal berformat (1.250,50 / 1,250.50)
 
 				if ($rate < 0 || $custom < 0) {
 					$this->session->set_flashdata('error', "Gagal simpan! Rate/nilai custom perluasan [{$master['name']}] tidak boleh negatif.");
@@ -1814,6 +1814,16 @@ class Quotation extends BaseController
 				'status'                 => 'approved',
 				'created_by'             => $this->authUser['id'],
 				'usd_rate'               => $oldPlacing['usd_rate'] ?? null,
+				// Hasil approve placing lama ikut disalin (placing baru langsung APPROVED)
+				'brokerage_fee_percentage' => $oldPlacing['brokerage_fee_percentage'] ?? null,
+				'total_sum_insured'        => $oldPlacing['total_sum_insured'] ?? 0,
+				'total_premium_gross'      => $oldPlacing['total_premium_gross'] ?? 0,
+				'policy_cost'              => $oldPlacing['policy_cost'] ?? 0,
+				'stamp_duty'               => $oldPlacing['stamp_duty'] ?? 0,
+				'total_amount'             => $oldPlacing['total_amount'] ?? 0,
+				'ojk_override_reason'      => $oldPlacing['ojk_override_reason'] ?? null,
+				'ojk_override_by'          => $oldPlacing['ojk_override_by'] ?? null,
+				'ojk_override_at'          => $oldPlacing['ojk_override_at'] ?? null,
 			];
 
 			$this->db->insert('placing_slips', $newPlacingData);
