@@ -395,6 +395,47 @@ $userRole = $this->authUser['role_name'] ?? '';
 									<td class="p-2 pl-3 text-purple text-uppercase">GRAND TOTAL BILL</td>
 									<td class="text-right text-purple font-weight-bold p-2 pr-3"><?= $curr ?> <?= number_format($quote['total_amount'], 2, ',', '.') ?></td>
 								</tr>
+
+								<?php
+								// PENDAPATAN BERSIH = BF + AF - Disc - Fee Base - RF - Cashback
+								// AF, fee base, RF & cashback diinput per asuransi saat Deal (tabel quotation_insurers)
+								$niBf = (float) ($quote['brokerage_fee_amount'] ?? 0);
+								$niDisc = (float) ($quote['discount_nominal'] ?? 0);
+								$niAf = $niFeeBase = $niRf = $niCashback = 0.0;
+								foreach (($sindikasi_insurers ?? []) as $si) {
+									$niAf       += (float) ($si['additional_fee'] ?? 0);
+									$niFeeBase  += (float) ($si['fee_base'] ?? 0);
+									$niRf       += (float) ($si['referral_fee'] ?? 0);
+									$niCashback += (float) ($si['cashback'] ?? 0);
+								}
+								$niNet = round($niBf + $niAf - $niDisc - $niFeeBase - $niRf - $niCashback, 2);
+								$niRows = [
+									['BROKERAGE FEE (BF)', $niBf, '+'],
+									['ADDITIONAL FEE (AF)', $niAf, '+'],
+									['DISCOUNT KLIEN', $niDisc, '-'],
+									['FEE BASE', $niFeeBase, '-'],
+									['REFERRAL FEE (RF)', $niRf, '-'],
+									['CASHBACK', $niCashback, '-'],
+								];
+								?>
+								<tr>
+									<td colspan="2" class="p-2 pl-3 pt-3 font-weight-bold text-dark border-top" style="font-size: 12px;">RINCIAN PENDAPATAN BERSIH</td>
+								</tr>
+								<?php foreach ($niRows as [$niLabel, $niVal, $niSign]): ?>
+									<tr>
+										<td class="text-muted p-1 pl-3"><?= $niLabel ?></td>
+										<td class="text-right p-1 pr-3 <?= ($niSign === '-' && $niVal > 0) ? 'text-danger' : '' ?>"><?= $niSign === '-' ? '- ' : '' ?><?= $curr ?> <?= number_format($niVal, 2, ',', '.') ?></td>
+									</tr>
+								<?php endforeach; ?>
+								<tr class="font-weight-bold border-top" style="font-size: 14px;">
+									<td class="p-2 pl-3 text-uppercase <?= $niNet < 0 ? 'text-danger' : 'text-success' ?>">PENDAPATAN BERSIH</td>
+									<td class="text-right font-weight-bold p-2 pr-3 <?= $niNet < 0 ? 'text-danger' : 'text-success' ?>"><?= $curr ?> <?= number_format($niNet, 2, ',', '.') ?></td>
+								</tr>
+								<?php if (($quote['status'] ?? '') !== 'confirmed'): ?>
+									<tr>
+										<td colspan="2" class="px-3 pb-2 text-muted" style="font-size: 10px;">AF, Fee Base, RF &amp; Cashback diisi saat Deal Klien.</td>
+									</tr>
+								<?php endif; ?>
 							</tbody>
 						</table>
 					</div>
@@ -581,10 +622,11 @@ $userRole = $this->authUser['role_name'] ?? '';
 								<thead class="bg-light text-center" style="font-size: 11px;">
 									<tr>
 										<th>Asuransi & Share Premi</th>
-										<th width="15%">Komisi (%)</th>
-										<th width="20%">Additional Fee</th>
-										<th width="20%">Fee Base</th>
-										<th width="20%">Referral Fee</th>
+										<th width="12%">Komisi (%)</th>
+										<th width="17%">Additional Fee</th>
+										<th width="17%">Fee Base</th>
+										<th width="17%">Referral Fee</th>
+										<th width="17%">Cashback</th>
 									</tr>
 								</thead>
 								<tbody style="font-size: 12px;">
@@ -605,7 +647,7 @@ $userRole = $this->authUser['role_name'] ?? '';
 											</td>
 											<td class="align-middle">
 												<div class="input-group input-group-sm">
-													<input type="text" name="insurers[<?= $insId ?>][commission_pct]" class="form-control font-monospace font-weight-bold text-right input-komisi" placeholder="0" required>
+													<input type="text" name="insurers[<?= $insId ?>][commission_pct]" class="form-control font-monospace font-weight-bold text-right input-komisi bg-light" value="<?= rate_input($quote['brokerage_fee_percentage']) ?>" readonly title="Mengikuti Brokerage Fee quotation (terkunci)">
 													<div class="input-group-append"><span class="input-group-text font-weight-bold">%</span></div>
 												</div>
 												<div class="text-muted mt-1 hint-komisi text-right" style="font-size: 10px;"></div>
@@ -643,6 +685,18 @@ $userRole = $this->authUser['role_name'] ?? '';
 														</select>
 													</div>
 													<input type="text" name="insurers[<?= $insId ?>][referral_fee]" class="form-control font-monospace font-weight-bold text-right fee-calc-input" placeholder="0">
+												</div>
+												<div class="text-muted mt-1 calculated-hint text-right" style="font-size: 10px;"></div>
+											</td>
+											<td class="align-middle">
+												<div class="input-group input-group-sm">
+													<div class="input-group-prepend">
+														<select name="insurers[<?= $insId ?>][cashback_type]" class="form-control font-weight-bold bg-white mode-fee-type px-1">
+															<option value="nominal"><?= $curr ?></option>
+															<option value="percent">%</option>
+														</select>
+													</div>
+													<input type="text" name="insurers[<?= $insId ?>][cashback]" class="form-control font-monospace font-weight-bold text-right fee-calc-input" placeholder="0">
 												</div>
 												<div class="text-muted mt-1 calculated-hint text-right" style="font-size: 10px;"></div>
 											</td>
@@ -715,6 +769,9 @@ $userRole = $this->authUser['role_name'] ?? '';
 			// Tampilkan komisi kotor dengan warna biru
 			hintEl.html(`<span class="text-primary font-weight-bold">${currSymbol} ${new Intl.NumberFormat('id-ID').format(nominal)}</span>`);
 		});
+
+		// Komisi terkunci (= brokerage fee): tampilkan nominalnya sejak awal
+		$('.input-komisi').trigger('change');
 
 		// Event saat ganti mode Nominal / %
 		$(document).on('change', '.mode-fee-type', function() {

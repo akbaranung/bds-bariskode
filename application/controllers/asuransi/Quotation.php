@@ -1479,12 +1479,26 @@ class Quotation extends BaseController
 		$totalAdditionalFee  = 0;
 		$totalBrokerageAmount = 0;
 
+		// Validasi SEMUA baris dulu sebelum ada yang ditulis ke database
+		if (!empty($insurersInput)) {
+			foreach ($insurersInput as $insData) {
+				foreach (['additional_fee', 'fee_base', 'referral_fee', 'cashback'] as $feeKey) {
+					if (parse_money($insData[$feeKey] ?? '') < 0) {
+						$this->session->set_flashdata('error', 'Gagal Konfirmasi Deal! Additional fee, fee base, referral fee, dan cashback tidak boleh negatif.');
+						redirect('asuransi/quotation/view/' . $id);
+						exit;
+					}
+				}
+			}
+		}
+
 		if (!empty($insurersInput)) {
 			foreach ($insurersInput as $insId => $insData) {
 				$shareAmt = (float)($insData['premium_share_amount'] ?? 0);
 
 				// Hitung Komisi Asuransi
-				$commPct    = (float)($insData['commission_pct'] ?? 0);
+				// Komisi DIKUNCI = brokerage fee quotation (input browser diabaikan)
+				$commPct    = (float) $quotation['brokerage_fee_percentage'];
 				$commAmt    = round(($shareAmt * $commPct) / 100, 2);
 				$pph23      = round($commAmt * 0.02, 2);
 				$netPremium = round($shareAmt - $commAmt, 2);
@@ -1505,6 +1519,10 @@ class Quotation extends BaseController
 				$refFeeRaw = parse_money($insData['referral_fee']) ?? 0;
 				$refFeeAmt  = ($refFeeType === 'percent') ? round(($shareAmt * $refFeeRaw) / 100, 2) : $refFeeRaw;
 
+				$cashbackType = (($insData['cashback_type'] ?? 'nominal') === 'percent') ? 'percent' : 'nominal';
+				$cashbackRaw  = parse_money($insData['cashback'] ?? '');
+				$cashbackAmt  = ($cashbackType === 'percent') ? round(($shareAmt * $cashbackRaw) / 100, 2) : round($cashbackRaw, 2);
+
 				// Akumulasi Global untuk Invoice
 				$totalAdditionalFee   += $addFeeAmt;
 				$totalBrokerageAmount += $commAmt;
@@ -1520,6 +1538,8 @@ class Quotation extends BaseController
 					'fee_base_type'          => $feeBaseType,
 					'referral_fee'           => $refFeeAmt,
 					'referral_fee_type'      => $refFeeType,
+					'cashback'               => $cashbackAmt,
+					'cashback_type'          => $cashbackType,
 				];
 
 				// Eksekusi Update/Insert ke DB

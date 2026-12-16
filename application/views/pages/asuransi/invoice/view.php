@@ -490,24 +490,44 @@ function money2($v)
 											<th class="text-center">Peran</th>
 											<th class="text-center">Share</th>
 											<th class="text-right">Premi Kotor</th>
+											<th class="text-right">Brokerage (&minus;)</th>
+											<th class="text-right">Biaya Polis + Materai (+)</th>
+											<th class="text-right">PPh 23 (+)</th>
 											<th class="text-right">Est. Net Settlement</th>
 										</tr>
 									</thead>
 									<tbody>
+										<?php
+										// Tooltip rincian biaya polis & materai
+										$costTitle = function ($policy, $stamp) use ($currency) {
+											return 'Biaya Polis: ' . $currency . ' ' . money2($policy) . ' | Materai: ' . $currency . ' ' . money2($stamp);
+										};
+										?>
 										<?php if (!empty($co_insurers)):
 											$sumSharePct = 0;
 											$sumGross = 0;
+											$sumBrokerage = 0;
+											$sumPolicy = 0;
+											$sumStamp = 0;
+											$sumPph23 = 0;
 											$sumNet = 0;
 											foreach ($co_insurers as $co):
 												$coId       = (int)($co['id'] ?? 0);
 												$settlement = $co_settlements[$coId] ?? [];
-												// $sharePct   = (float)($settlement['share_percentage'] ?? $co['share_percentage'] ?? 0);
-												$sharePct   = $co['share_percentage'];
+												$sharePct   = (float)($settlement['share_percentage'] ?? $co['share_percentage'] ?? 0);
 												$coGross    = (float)($settlement['gross'] ?? 0);
+												$coBrok     = (float)($settlement['brokerage'] ?? 0);
+												$coPolicy   = (float)($settlement['policy_cost'] ?? 0);
+												$coStamp    = (float)($settlement['stamp_duty'] ?? 0);
+												$coPph23    = (float)($settlement['pph23'] ?? 0);
 												$coNet      = (float)($settlement['settlement'] ?? 0);
-												$sumSharePct += $sharePct;
-												$sumGross += $coGross;
-												$sumNet += $coNet;
+												$sumSharePct  += $sharePct;
+												$sumGross     += $coGross;
+												$sumBrokerage += $coBrok;
+												$sumPolicy    += $coPolicy;
+												$sumStamp     += $coStamp;
+												$sumPph23     += $coPph23;
+												$sumNet       += $coNet;
 										?>
 												<tr>
 													<td class="font-weight-bold align-middle"><?= htmlspecialchars($co['insurer_name'] ?? '-') ?></td>
@@ -520,6 +540,15 @@ function money2($v)
 													</td>
 													<td class="text-center font-weight-bold align-middle"><?= number_format($sharePct, 2, ',', '.') ?>%</td>
 													<td class="text-right align-middle"><?= htmlspecialchars($currency) ?> <?= money2($coGross) ?></td>
+													<td class="text-right align-middle text-danger">- <?= htmlspecialchars($currency) ?> <?= money2($coBrok) ?></td>
+													<td class="text-right align-middle">
+														<?php if (($coPolicy + $coStamp) > 0): ?>
+															<span title="<?= htmlspecialchars($costTitle($coPolicy, $coStamp)) ?>" data-toggle="tooltip"><?= htmlspecialchars($currency) ?> <?= money2($coPolicy + $coStamp) ?></span>
+														<?php else: ?>
+															<span class="text-muted">&mdash;</span>
+														<?php endif; ?>
+													</td>
+													<td class="text-right align-middle"><?= htmlspecialchars($currency) ?> <?= money2($coPph23) ?></td>
 													<td class="text-right font-weight-bold text-primary align-middle"><?= htmlspecialchars($currency) ?> <?= money2($coNet) ?></td>
 												</tr>
 											<?php endforeach; ?>
@@ -528,25 +557,44 @@ function money2($v)
 													<td colspan="2" class="text-right">TOTAL</td>
 													<td class="text-center"><?= number_format($sumSharePct, 2, ',', '.') ?>%</td>
 													<td class="text-right"><?= htmlspecialchars($currency) ?> <?= money2($sumGross) ?></td>
+													<td class="text-right text-danger">- <?= htmlspecialchars($currency) ?> <?= money2($sumBrokerage) ?></td>
+													<td class="text-right"><span title="<?= htmlspecialchars($costTitle($sumPolicy, $sumStamp)) ?>" data-toggle="tooltip"><?= htmlspecialchars($currency) ?> <?= money2($sumPolicy + $sumStamp) ?></span></td>
+													<td class="text-right"><?= htmlspecialchars($currency) ?> <?= money2($sumPph23) ?></td>
 													<td class="text-right text-primary"><?= htmlspecialchars($currency) ?> <?= money2($sumNet) ?></td>
 												</tr>
 											<?php endif; ?>
 										<?php else:
-											$singleSettlement = ((float)($invoice['total_premium_gross'] ?? 0))
-												- (((float)($invoice['total_premium_gross'] ?? 0)) * $brokeragePct / 100)
-												+ (float)($invoice['policy_cost'] ?? 0)
-												+ (float)($invoice['stamp_duty'] ?? 0);
+											// Single insurer: komponen dari snapshot invoice; net = insurer_payable_amount (nominal yang dicairkan pay_insurer())
+											$sGross    = (float)($invoice['total_premium_gross'] ?? 0);
+											$sBrok     = (float)($invoice['brokerage_gross_amount'] ?? 0);
+											$sPolicy   = (float)($invoice['policy_cost'] ?? 0);
+											$sStamp    = (float)($invoice['stamp_duty'] ?? 0);
+											$sPph23    = (float)($invoice['pph23_amount'] ?? 0);
+											$singleSettlement = (float)($invoice['insurer_payable_amount'] ?? 0);
 										?>
 											<tr>
 												<td class="font-weight-bold align-middle"><?= htmlspecialchars($invoice['insurer_name'] ?? '-') ?></td>
 												<td class="text-center align-middle"><span class="badge badge-purple">SINGLE</span></td>
 												<td class="text-center font-weight-bold align-middle">100,00%</td>
-												<td class="text-right align-middle"><?= htmlspecialchars($currency) ?> <?= money2($invoice['total_premium_gross'] ?? 0) ?></td>
+												<td class="text-right align-middle"><?= htmlspecialchars($currency) ?> <?= money2($sGross) ?></td>
+												<td class="text-right align-middle text-danger">- <?= htmlspecialchars($currency) ?> <?= money2($sBrok) ?></td>
+												<td class="text-right align-middle">
+													<?php if (($sPolicy + $sStamp) > 0): ?>
+														<span title="<?= htmlspecialchars($costTitle($sPolicy, $sStamp)) ?>" data-toggle="tooltip"><?= htmlspecialchars($currency) ?> <?= money2($sPolicy + $sStamp) ?></span>
+													<?php else: ?>
+														<span class="text-muted">&mdash;</span>
+													<?php endif; ?>
+												</td>
+												<td class="text-right align-middle"><?= htmlspecialchars($currency) ?> <?= money2($sPph23) ?></td>
 												<td class="text-right font-weight-bold text-primary align-middle"><?= htmlspecialchars($currency) ?> <?= money2($singleSettlement) ?></td>
 											</tr>
 										<?php endif; ?>
 									</tbody>
 								</table>
+							</div>
+							<div class="px-3 py-2 border-top small text-muted">
+								Net Settlement = Premi Kotor &minus; Brokerage + Biaya Polis &amp; Materai (hanya Leader) + PPh 23.
+								Diskon klien tidak mengurangi bagian asuransi.
 							</div>
 						</div>
 					</div>

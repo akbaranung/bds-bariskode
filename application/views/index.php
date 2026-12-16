@@ -343,9 +343,9 @@
 		$('.input-zip').mask('00000-000', {
 			placeholder: "____-___"
 		});
-		$('.input-money').mask("#.##0,00", {
-			reverse: true
-		});
+		// $('.input-money').mask("#.##0,00", {
+		// 	reverse: true
+		// });
 		$('.input-phoneus').mask('(000) 000-0000');
 		$('.input-mixed').mask('AAA 000-S0S');
 		$('.input-ip').mask('0ZZ.0ZZ.0ZZ.0ZZ', {
